@@ -22,7 +22,9 @@ CavityAlgorithm::Cavity circumsphere(int ti, const Mesh &mesh)
     }
     Eigen::FullPivLU<Eigen::Matrix3d> solver(a);
     if (!solver.isInvertible())
-        throw std::runtime_error("Degenerate tetrahedron: " + std::to_string(ti));
+        // FullPivLU uses a relative pivot threshold: thin tetrahedra with non-zero
+        // volume (accepted by the reader) can still be rejected here.
+        throw std::runtime_error("Singular circumsphere system (FullPivLU): tetrahedron " + std::to_string(ti));
     Eigen::Vector3d offset = solver.solve(rhs);
     CavityAlgorithm::Cavity sphere;
     sphere.center = p + offset;
@@ -262,8 +264,9 @@ PolyMesh CavityAlgorithm::operator()(const Mesh &mesh)
     //     this->info = getInfo(info, result);
     // }
     // owners = info.owners;
-    // Reconstruct boundary after all owners are known: a rejected neighbour may
-    // subsequently enter the same cavity through another face.
+    // Defensive boundary reconstruction from final owners. Acceptance depends only
+    // on (seed, neighbour), so the DFS faces should already be the exact boundary;
+    // this pass guarantees it independently of the traversal bookkeeping.
     for (auto &cell : result.cells)
     {
         cell.faces.clear();
