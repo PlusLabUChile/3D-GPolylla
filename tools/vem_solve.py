@@ -226,7 +226,7 @@ def peak_rss_kib():
 
 
 def solve(points, cells, exact=solution, estimate=True, solver='builtin',
-          tetrahedra=None, patch=False):
+          tetrahedra=None, patch=False, marked_cells=None):
     if solver not in ('builtin', 'polydim', 'p1'):
         raise ValueError(f'Solver desconocido: {solver}')
     started = perf_counter()
@@ -274,16 +274,20 @@ def solve(points, cells, exact=solution, estimate=True, solver='builtin',
                             solucion_s=perf_counter()-started_solve))
     started_postprocess = perf_counter()
     accum = np.zeros((len(results), 7))
-    for ids, gradient, center, intercept, tets, volumes in elements:
+    marked = np.zeros((len(results), 4))
+    for cell_index, (ids, gradient, center, intercept, tets, volumes) in enumerate(elements):
         q, w = quadrature(tets, volumes)
         for i, (function, uh) in enumerate(zip(exacts, solutions)):
             u, grad, _ = function(q)
             cell_value = intercept @ uh[ids]
             projected_gradient = gradient @ uh[ids]
             projected = cell_value + (q-center) @ projected_gradient
-            accum[i, :4] += [w @ ((u-projected)**2), w @ (u*u),
-                             w @ np.sum((grad-projected_gradient)**2, axis=1),
-                             w @ np.sum(grad*grad, axis=1)]
+            norms = [w @ ((u-projected)**2), w @ (u*u),
+                     w @ np.sum((grad-projected_gradient)**2, axis=1),
+                     w @ np.sum(grad*grad, axis=1)]
+            accum[i, :4] += norms
+            if marked_cells is not None and marked_cells[cell_index]:
+                marked[i] += norms
             vertex_values = function(points[ids])[0]
             vertex_projection = cell_value+(points[ids]-center)@projected_gradient
             accum[i, 4:] = np.maximum(accum[i, 4:], [np.max(np.abs(vertex_values-vertex_projection)),
@@ -291,14 +295,26 @@ def solve(points, cells, exact=solution, estimate=True, solver='builtin',
                                                      np.max(np.abs(vertex_values-uh[ids]))])
     started_conditioning = perf_counter()
     kappa = condition_number(reduced) if estimate else None
+    kappa_method = None
+    if kappa is not None:
+        if len(free) == 1:
+            kappa_method = 'exacta_1_gdl'
+        else:
+            kappa_method = 'lanczos_shift_invert' if len(free) <= 5000 else 'lanczos'
     ended = perf_counter()
     for report, (err_l2, norm_l2, err_h1, norm_h1, linf, scale, nodal) in zip(results, accum):
         report.update(l2=np.sqrt(err_l2/norm_l2), h1=np.sqrt(err_h1/norm_h1), linf=linf/scale,
                       error_nodal_max=nodal, ensamblaje_s=assembled-started, kappa=kappa,
+                      kappa_metodo=kappa_method,
                       posproceso_s=started_conditioning-started_postprocess,
                       kappa_s=ended-started_conditioning if estimate else None,
                       total_s=ended-started,
                       rss_kib=peak_rss_kib())
+    if marked_cells is not None:
+        for report, (l2, norm_l2, h1, norm_h1) in zip(results, marked):
+            report.update(celdas_sliver=int(np.count_nonzero(marked_cells)),
+                          sliver_l2=float(np.sqrt(l2/norm_l2)) if norm_l2 > 0 else None,
+                          sliver_h1=float(np.sqrt(h1/norm_h1)) if norm_h1 > 0 else None)
     if patch:
         results[0]['parche'] = results[1]
     return results[0]

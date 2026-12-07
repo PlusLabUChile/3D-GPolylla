@@ -119,15 +119,61 @@ def reachable(links, seed):
     return seen
 
 
+def audit_convex_cells(points, cells):
+    """Ejecuta V0 con una subdivisión auxiliar conforme de poliedros convexos."""
+    from vem_solve import orientation
+
+    if not cells or not np.isfinite(points).all():
+        raise ValueError('Malla vacía o coordenadas no finitas')
+    centers, tetrahedra, membership = [], [], []
+    incidence = Counter()
+    used = set()
+    for i, cell in enumerate(cells):
+        ids = {v for face in cell for v in face}
+        if not ids or min(ids) < 0 or max(ids) >= len(points):
+            raise ValueError('Identificador de vértice inválido')
+        if any(len(face) < 3 or len(set(face)) != len(face) for face in cell):
+            raise ValueError('Cara degenerada')
+        used.update(ids)
+        center = points[sorted(ids)].mean(axis=0)
+        centers.append(center)
+        oriented = orientation(cell, points)
+        for face in oriented:
+            incidence[tuple(sorted(face))] += 1
+            first = face.index(min(face))
+            face = tuple(face[first:])+tuple(face[:first])
+            for j in range(1, len(face)-1):
+                a, b, c = face[0], face[j], face[j+1]
+                if np.dot(points[a]-center, np.cross(points[b]-center, points[c]-center)) <= 0:
+                    raise ValueError(f'Subdivisión no positiva en celda {i}')
+                tetrahedra.append((len(points)+i, a, b, c))
+                membership.append(i)
+    if len(used) != len(points) or max(incidence.values()) > 2:
+        raise ValueError('Vértices sin uso o incidencia de cara inválida')
+    _, report = audit(np.vstack((points, centers)), np.array(tetrahedra), np.array(membership))
+    if not report['malla_valida']:
+        raise ValueError(str(report))
+    return report
+
+
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('node')
     parser.add_argument('ele')
-    parser.add_argument('membership')
+    parser.add_argument('membership', nargs='?')
+    parser.add_argument('--regn-face', action='store_true')
     parser.add_argument('--criterio-face', choices=['area', 'incircle'])
     args = parser.parse_args()
-    points, tets, _ = load_mesh(args.node, args.ele)
-    membership = np.loadtxt(args.membership, dtype=int, ndmin=1)
-    _, report = audit(points, tets, membership, face_rule=args.criterio_face)
+    if args.regn_face:
+        from vem_solve import read_regn
+        if args.membership is not None or args.criterio_face is not None:
+            parser.error('REGN_FACE no usa pertenencia ni criterio Face')
+        report = audit_convex_cells(*read_regn(args.node, args.ele))
+    else:
+        if args.membership is None:
+            parser.error('Indique una pertenencia tetraédrica o use --regn-face')
+        points, tets, _ = load_mesh(args.node, args.ele)
+        membership = np.loadtxt(args.membership, dtype=int, ndmin=1)
+        _, report = audit(points, tets, membership, face_rule=args.criterio_face)
     print(json.dumps(report, indent=2))
     raise SystemExit(0 if report['malla_valida'] else 1)

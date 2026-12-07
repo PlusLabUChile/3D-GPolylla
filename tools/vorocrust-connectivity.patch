@@ -1,0 +1,42 @@
+diff --git a/src/Meshing/MeshingRandomSampler.cpp b/src/Meshing/MeshingRandomSampler.cpp
+index 91445d1..126f3d8 100644
+--- a/src/Meshing/MeshingRandomSampler.cpp
++++ b/src/Meshing/MeshingRandomSampler.cpp
+@@ -37,6 +37,8 @@
+ 
+ #include "MeshingRandomSampler.h"
+ 
++#define FIXED_RNG_SEED
++
+ size_t MeshingRandomSampler::numOfRandomSamplers = 0;
+ 
+ MeshingRandomSampler::MeshingRandomSampler()
+diff --git a/src/Meshing/MeshingVoroCrust.cpp b/src/Meshing/MeshingVoroCrust.cpp
+index 11e4e8a..66a9341 100644
+--- a/src/Meshing/MeshingVoroCrust.cpp
++++ b/src/Meshing/MeshingVoroCrust.cpp
+@@ -736,6 +736,24 @@ int MeshingVoroCrust::generate_explicit_mesh(int num_threads, size_t num_seeds,
+ 	vcm_cout << "  * Number of meshed cells =  " << num_meshed_cells << std::endl;
+ 	vcm_cout << "  * executed in " << timer.report_timing() << " seconds!" << std::endl;
+ 
++    // Export full-precision polygon connectivity and interior seed incidences.
++    std::ofstream cells_out("mesh.cells");
++    cells_out.precision(17);
++    cells_out << num_vertices << " " << num_faces << "\n";
++    for (size_t v = 0; v < num_vertices; ++v)
++        cells_out << vertices[3*v] << " " << vertices[3*v+1] << " " << vertices[3*v+2] << "\n";
++    for (size_t i = 0; i < num_faces; ++i)
++    {
++        const size_t n = faces[i][0];
++        for (size_t j = 0; j <= n; ++j) cells_out << faces[i][j] << " ";
++        for (size_t j = n+1; j <= n+2; ++j)
++        {
++            const size_t seed = faces[i][j];
++            cells_out << (seeds_region_id[seed] == 0 ? 0 : seed+1) << " ";
++        }
++        cells_out << "\n";
++    }
++
+ 	if (generate_vcg_file)
+ 		mesher.save_vcg_file_pflotran("mesh.vcg", num_seeds, seeds, seeds_region_id, num_vertices, vertices, num_faces, faces, cell_num_faces, cell_faces);
+ 
