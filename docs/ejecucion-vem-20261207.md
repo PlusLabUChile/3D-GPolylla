@@ -399,3 +399,103 @@ V1 escribe checkpoints atómicos por malla y solver. El piloto escribe uno
 por preparación y por solver. Las pruebas finales del entorno se guardan en
 `pruebas.log` y `ctest.log`. Las hipótesis HV se reportan descriptivamente
 mientras D-03 siga pendiente.
+
+## 2026-12-07 · Cavidades con crecimiento de bola y campaña C2
+
+`CavityAlgorithm` conserva el criterio de la circunsfera de la semilla. Antes
+de agregar un tetraedro, exige que su intersección con la celda consista en
+una, dos o tres caras completas. Esas caras forman un disco. El conjunto de
+vértices de la celda detecta contactos fuera del disco y un índice comprimido
+de estrellas permite detectar contactos por arista consultando la
+pertenencia a la semilla. Un candidato rechazado queda libre y puede
+evaluarse de nuevo si se lo visita desde otra cara. La frontera se
+reconstruye a partir de la pertenencia final.
+
+El modo corregido viene activado por defecto. La API permite seleccionar
+`CavityAlgorithm::Growth::Legacy` mediante `growth`. En
+`GPolyllaExperiment`, el sufijo `-legacy` funciona con los órdenes
+`ascending`, `descending`, `index` y `random`. El índice temporal
+requiere cuatro índices `int` por tetraedro y un desplazamiento
+`size_t` por vértice, más el desplazamiento final. En 64 bits son
+`16 T + 8 (V + 1)` bytes. El índice se libera al terminar el crecimiento.
+
+### Verificación rápida
+
+Se usaron las 12 entradas sintéticas archivadas de cada escala en C1.
+V0 cuenta mallas completas. La reducción es el promedio por malla de
+`1 - celdas/tetraedros`. El porcentaje de kernel es la fracción de todas
+las celdas con kernel confirmado por el evaluador primario. Las 24
+pertenencias legacy tuvieron el mismo SHA-256 que en C1.
+
+| Vértices objetivo | Variante | Pasa V0 | Reducción | Kernel confirmado |
+|---:|---|---:|---:|---:|
+| 1.000 | Corregida | 12/12 | 77,69 % | 99,26 % |
+| 1.000 | Legacy | 2/12 | 77,71 % | 99,09 % |
+| 5.000 | Corregida | 12/12 | 79,34 % | 99,18 % |
+| 5.000 | Legacy | 1/12 | 79,37 % | 99,01 % |
+
+En Release pasaron 14/14 pruebas de CTest, incluidas las de pinzamiento
+por arista y por vértice, cobertura exacta de tetraedros en los cuatro
+órdenes y entrada coplanar. Pasaron 20/20 pruebas de Python con el entorno
+aislado de PolyDiM.
+
+### Ejecución de C2
+
+Desde la raíz del repositorio, con el binario Release en
+`build/src/exe/GPolyllaExperiment`:
+
+```bash
+base=/home/vgonzalez/Tesis-experiments/vem-20261207
+"$base/ext/venv-polydim/bin/python" -I tools/run_c2.py --root "$base/c2" --stage all
+```
+
+Las etapas son `e1-e2`, `e4`, `v0`, `e5`, `e6`, `analisis-c1`,
+`v2`, `v4` y `v6`. `--stage` permite seleccionar una etapa.
+Para reanudar, agregar `--resume` al comando. Para consultar el estado,
+reemplazar `--stage all` por `--status`. Cada etapa guarda un resultado
+JSON y un marcador con su SHA-256. `COMPLETADO.json` acredita que se
+registraron todos los intentos, incluidos fallos y exclusiones. El
+manifiesto fija las copias del binario, TetGen, scripts, oráculo Edge y
+extensión de PolyDiM. C2 lee las entradas y líneas base de C1 desde el
+archivo original y contrasta sus hashes con `SHA256SUMS`.
+
+E5 ejecuta un calentamiento y diez mediciones por combinación, rota el
+orden y aplica pausas de 120 s entre bloques. Usa las entradas congeladas
+de hasta 4 millones de vértices y el límite de espacio de direcciones de
+C1, equivalente a tres cuartos de la RAM visible. E6 mide la construcción
+de los contenedores planos y la capacidad de las celdas para ambas
+variantes. El análisis de C1 conserva las comparaciones pareadas y agrega
+legacy a la comparación con Cavidades corregida.
+
+V2 planifica 40 entradas y 600 combinaciones de malla, método y solver.
+VEM usa el solver propio y PolyDiM. P1 usa el solver de referencia
+existente. Cada caso se somete al gate topológico, con exclusiones
+registradas, y se solicita κ₂ hasta el nivel objetivo de 64k. V4 calcula
+Spearman por solver para los errores y κ₂, con `rho`, las cotas de
+`f_K` y la mediana de la fracción volumétrica del kernel por celda.
+V6 recoge tiempos, iteraciones PCG y RSS de V2. E5 y los solvers se
+ejecutan secuencialmente. E1, E2, E4 y V0 usan hasta cuatro procesos.
+El límite para los procesos individuales de V2 y V4 es 13 GiB.
+Reservar la máquina durante E5 y V2 para reproducir las mediciones.
+
+Se estiman **22 a 42 horas** de pared. E5 representa unas 12 horas según
+las 5,29 horas acumuladas en las 220 repeticiones C1 de Cavidades,
+duplicadas para la comparación y ajustadas por calentamientos y pausas.
+El resto del rango extrapola el piloto de V2 y el costo observado de
+evaluación geométrica en 1k/5k. El tiempo de κ₂ y la proporción de casos
+elegibles pueden mover la duración fuera de ese intervalo. Las escalas
+de 256k y 4 millones quedan por verificar. La condición de bola se aplica
+a cada celda en una tetraedrización conforme. La existencia de un kernel
+geométrico y la convergencia del solver se comprueban por separado.
+
+El ensayo integral usó `--smoke --root "$base/c2-smoke-verificado"`.
+Incluyó E5 y E6 a 500 vértices objetivo, E1/E2 con una entrada de 1k
+por familia, E4 con el modelo seleccionado más pequeño y V2 con las
+cuatro entradas de 1k más una nueva de Random 4k generada por TetGen.
+Las nueve etapas completaron en **245,24 s**. V2 registró 51 soluciones
+con κ₂, 12 exclusiones por V0 y 12 casos sin partición, con un RSS
+máximo observado de 226,39 MiB. V4 generó 60 filas de correlaciones
+sin fallos de evaluación geométrica. Se comprobó `--resume --stage all`
+sobre ese directorio y se verificaron los hashes de los nueve
+resultados contra `COMPLETADO.json`. La campaña de escala completa
+quedó sin iniciar.
