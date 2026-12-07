@@ -1,3 +1,4 @@
+import importlib.util
 import sys
 import tempfile
 import unittest
@@ -10,11 +11,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from cond_estimate import condition_number
 from export_regn_face import merge_faces, write_regn
 from validate_vem_mesh import audit
+from vem_polydim import fill_mesh
 from vem_solve import linear_solution, read_regn, solution, solve
 
 
 class VemTest(unittest.TestCase):
-    def test_patch_with_free_vertex_and_polygonal_faces(self):
+    def check_pyramid_patch(self, solver, physical_subdivision=False):
         points = np.array([[x, y, z] for z in (0., 1.) for y in (0., 1.) for x in (0., 1.)]
                           + [[0.5, 0.5, 0.5]])
         sides = [(0, 1, 3, 2), (4, 5, 7, 6), (0, 1, 5, 4),
@@ -28,10 +30,44 @@ class VemTest(unittest.TestCase):
             prefix = Path(directory)/'cube'
             write_regn(prefix, points, cells)
             result = solve(*read_regn(prefix.with_suffix('.node'), prefix.with_suffix('.ele')),
-                           exact=linear_solution)
+                           exact=linear_solution, solver=solver,
+                           tetrahedra=tets.reshape(6, 2, 4) if physical_subdivision else None)
         self.assertEqual(result['gdl'], 1)
         self.assertLess(result['error_nodal_max'], 16*np.finfo(float).eps)
         self.assertLess(result['h1'], 16*np.finfo(float).eps)
+
+    def test_patch_with_free_vertex_and_polygonal_faces(self):
+        self.check_pyramid_patch('builtin')
+
+    @unittest.skipUnless(importlib.util.find_spec('pypolydim'), 'PolyDiM no instalado')
+    def test_polydim_patch_with_polygonal_faces(self):
+        self.check_pyramid_patch('polydim')
+        self.check_pyramid_patch('polydim', physical_subdivision=True)
+
+    @unittest.skipUnless(importlib.util.find_spec('pypolydim'), 'PolyDiM no instalado')
+    def test_polydim_preserves_distinct_faces(self):
+        from pypolydim import gedim
+
+        points = np.array([[0., 0., 0.], [1., 0., 0.], [0., 1., 0.], [0., 0., 1.],
+                           [0., 0., -1.]])
+        cells, _ = audit(points, np.array([[0, 1, 2, 3], [0, 1, 2, 4]]), np.arange(2))
+        storage = gedim.MeshMatrices()
+        mesh = gedim.MeshMatricesDAO(storage)
+        fill_mesh(gedim, points, [list(map(list, cell)) for cell in cells], mesh)
+        self.assertEqual(mesh.cell2_d_total_number(), 7)
+        for i, cell in enumerate(cells):
+            expected = {tuple(sorted(face)) for face in cell}
+            actual = {tuple(sorted(mesh.cell2_d_vertices(face))) for face in mesh.cell3_d_faces(i)}
+            self.assertEqual(actual, expected)
+
+    def test_p1_patch(self):
+        points = np.array([[0., 0., 0.], [1., 0., 0.], [0., 1., 0.],
+                           [0., 0., 1.], [.2, .2, .2]])
+        tets = np.array([[1, 2, 3, 4], [0, 2, 3, 4], [0, 1, 3, 4], [0, 1, 2, 4]])
+        cells, _ = audit(points, tets, np.arange(len(tets)))
+        report = solve(points, cells, exact=linear_solution, solver='p1')
+        self.assertEqual(report['gdl'], 1)
+        self.assertLess(report['error_nodal_max'], 16*np.finfo(float).eps)
 
     def test_disconnected_cell(self):
         points = np.array([[0,0,0], [1,0,0], [0,1,0], [0,0,1]], dtype=float)

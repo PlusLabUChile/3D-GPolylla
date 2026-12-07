@@ -9,8 +9,11 @@ def condition_number(matrix, limit=100_000):
     if n == 1:
         return 1.0 if matrix[0, 0] > 0 else None
     try:
-        smallest = eigsh(matrix, k=1, which='SA', return_eigenvectors=False, tol=1e-6)[0]
+        # En el piloto, la factorización dispersa evita que los slivers
+        # ralenticen la convergencia directa del extremo inferior.
+        options = {'sigma': 0.0, 'which': 'LM'} if n <= 5000 else {'which': 'SA'}
+        smallest = eigsh(matrix, k=1, return_eigenvectors=False, tol=1e-6, **options)[0]
         largest = eigsh(matrix, k=1, which='LA', return_eigenvectors=False, tol=1e-6)[0]
-    except ArpackNoConvergence:
+    except (ArpackNoConvergence, RuntimeError):
         return None
     return float(largest/smallest) if smallest > 0 else None

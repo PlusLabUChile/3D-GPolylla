@@ -17,7 +17,7 @@ if __package__ is None and sys.flags.isolated:
 
 from cond_estimate import condition_number
 from evaluate import rows
-from validate_published import regn
+from validate_published import regn_regions
 
 
 def solution(points):
@@ -53,9 +53,9 @@ def read_regn(node, ele):
     for row in source:
         ids[int(row[0])] = len(points)
         points.append(tuple(map(float, row[1:4])))
-    if count != len(ids) or count != len(points):
+    if count != len(ids) or count != len(points) or not np.isfinite(points).all():
         raise ValueError('Cantidad de vértices inconsistente')
-    cells = [[tuple(ids[v] for v in f) for f in cell] for cell in regn(Path(ele).read_text())]
+    cells = [[tuple(ids[v] for v in f) for f in cell] for cell in regn_regions(rows(ele))]
     return np.array(points), cells
 
 
@@ -154,76 +154,167 @@ QUAD_COORDS = np.array(np.meshgrid(*([(roots+1)/2]*3), indexing='ij')).reshape(3
 QUAD_WEIGHTS = np.prod(np.meshgrid(*([weights/2]*3), indexing='ij'), axis=0).ravel()
 
 
-def solve(points, cells, exact=solution, estimate=True):
-    started = perf_counter()
-    rhs = np.zeros(len(points))
-    row, col, values, elements = [], [], [], []
-    face_counts = Counter(tuple(sorted(face)) for cell in cells for face in cell)
-    for cell in cells:
+def p1_element(points):
+    center = points.mean(axis=0)
+    jacobian = points[1:]-points[0]
+    slopes = np.linalg.solve(jacobian, np.eye(3))
+    gradient = np.column_stack((-slopes.sum(axis=1), slopes))
+    volumes = np.array([abs(np.linalg.det(jacobian))/6])
+    stiffness = volumes[0]*(gradient.T @ gradient)
+    return stiffness, gradient, center, points[None, :, :], volumes
+
+
+def element_data(points, cells, solver, tetrahedra):
+    if solver == 'polydim':
+        from vem_polydim import polydim_elements
+
+        native = polydim_elements(points, cells, tetrahedra)
+    for i, cell in enumerate(cells):
+        if solver == 'polydim':
+            ids, stiffness, gradient, center, intercept, volume = next(native)
+        else:
+            ids = np.array(sorted({v for f in cell for v in f}))
         faces = orientation(cell, points)
-        ids = np.array(sorted({v for f in faces for v in f}))
-        local_faces = [np.searchsorted(ids, face) for face in faces]
-        stiffness, gradient, center, tets, volumes = local_system(points[ids], local_faces)
-        if exact is not linear_solution:
-            q, w = quadrature(tets, volumes)
-            rhs[ids] += (w @ exact(q)[2])/len(ids)
-        row.extend(np.repeat(ids, len(ids)))
-        col.extend(np.tile(ids, len(ids)))
-        values.extend(stiffness.ravel())
-        elements.append((ids, gradient, center, tets, volumes))
-    matrix = sparse.coo_matrix((values, (row, col)), shape=(len(points),)*2).tocsr()
-    active = np.unique(row)
-    del row, col, values
-    boundary = np.unique([v for f, n in face_counts.items() if n == 1 for v in f]).astype(int)
-    free = np.setdiff1d(active, boundary)
-    uh = np.zeros(len(points))
-    uh[boundary] = exact(points[boundary])[0]
-    reduced = matrix[free][:, free]
-    load = rhs[free] - matrix[free][:, boundary] @ uh[boundary]
-    assembled = perf_counter()
+        if solver != 'polydim':
+            local_faces = [np.searchsorted(ids, face) for face in faces]
+            if solver == 'p1' and (len(ids) != 4 or len(faces) != 4):
+                raise ValueError('P1 requiere una malla tetraédrica')
+            if solver == 'p1':
+                stiffness, gradient, center, tets, volumes = p1_element(points[ids])
+            else:
+                stiffness, gradient, center, tets, volumes = local_system(points[ids], local_faces)
+            intercept = np.full(len(ids), 1/len(ids))
+        else:
+            tets = np.array([[center, points[f[0]], points[f[j]], points[f[j+1]]]
+                             for f in faces for j in range(1, len(f)-1)])
+            volumes = np.linalg.det(tets[:, 1:]-tets[:, :1])/6
+            if abs(volumes.sum()-volume) > 1e-8*volumes.sum():
+                raise ValueError(f'Volumen PolyDiM incompatible con la frontera en celda {i}')
+        if tetrahedra is not None:
+            tets = points[tetrahedra[i]]
+            volumes = np.abs(np.linalg.det(tets[:, 1:]-tets[:, :1]))/6
+        if not np.isfinite(stiffness).all() or not np.isfinite(gradient).all():
+            raise ValueError(f'Matriz local no finita en celda {i}')
+        yield ids, stiffness, gradient, center, intercept, tets, volumes
+
+
+def solve_system(matrix, load, exact):
     iterations = 0
 
     def count(_):
         nonlocal iterations
         iterations += 1
 
-    if free.size:
-        preconditioner = sparse.diags(1/reduced.diagonal())
-        uh[free], info = cg(reduced, load, M=preconditioner,
-                            rtol=5e-16 if exact is linear_solution else 1e-13, atol=0,
-                            maxiter=max(1000, len(free)), callback=count)
-        if info:
-            raise RuntimeError(f'PCG no convergió ({info})')
-    solved = perf_counter()
-    norm_l2 = norm_h1 = error_l2 = error_h1 = linf = scale = nodal = 0.
-    for ids, gradient, center, tets, volumes in elements:
+    if not len(load):
+        return np.empty(0), iterations
+    preconditioner = sparse.diags(1/matrix.diagonal())
+    values, info = cg(matrix, load, M=preconditioner,
+                      rtol=5e-16 if exact is linear_solution else 1e-13, atol=0,
+                      maxiter=max(1000, len(load)), callback=count)
+    if info:
+        raise RuntimeError(f'PCG no convergió ({info})')
+    return values, iterations
+
+
+def peak_rss_kib():
+    status = Path('/proc/self/status')
+    if status.is_file():
+        for line in status.read_text().splitlines():
+            if line.startswith('VmHWM:'):
+                return int(line.split()[1])
+    return resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+
+
+def solve(points, cells, exact=solution, estimate=True, solver='builtin',
+          tetrahedra=None, patch=False):
+    if solver not in ('builtin', 'polydim', 'p1'):
+        raise ValueError(f'Solver desconocido: {solver}')
+    started = perf_counter()
+    rhs = np.zeros(len(points))
+    size = sum(len({v for f in cell for v in f})**2 for cell in cells)
+    row, col = np.empty(size, dtype=np.int32), np.empty(size, dtype=np.int32)
+    values = np.empty(size)
+    elements = []
+    offset = 0
+    face_counts = Counter(tuple(sorted(face)) for cell in cells for face in cell)
+    for ids, stiffness, gradient, center, intercept, tets, volumes in element_data(
+            points, cells, solver, tetrahedra):
+        if exact is not linear_solution:
+            q, w = quadrature(tets, volumes)
+            force = w*exact(q)[2]
+            if solver == 'p1':
+                rhs[ids] += force @ (intercept + (q-center) @ gradient)
+            else:
+                rhs[ids] += force.sum()/len(ids)
+        end = offset + stiffness.size
+        row[offset:end] = np.repeat(ids, len(ids))
+        col[offset:end] = np.tile(ids, len(ids))
+        values[offset:end] = stiffness.ravel()
+        offset = end
+        elements.append((ids, gradient, center, intercept, tets, volumes))
+    matrix = sparse.coo_matrix((values, (row, col)), shape=(len(points),)*2).tocsr()
+    active = np.flatnonzero(matrix.diagonal())
+    del row, col, values
+    boundary = np.unique([v for f, n in face_counts.items() if n == 1 for v in f]).astype(int)
+    free = np.setdiff1d(active, boundary)
+    reduced = matrix[free][:, free]
+    coupling = matrix[free][:, boundary]
+    del matrix
+    assembled = perf_counter()
+    exacts = [exact, linear_solution] if patch else [exact]
+    results, solutions = [], []
+    for function in exacts:
+        started_solve = perf_counter()
+        uh = np.zeros(len(points))
+        uh[boundary] = function(points[boundary])[0]
+        load = (0 if function is linear_solution else rhs[free]) - coupling @ uh[boundary]
+        uh[free], iterations = solve_system(reduced, load, function)
+        solutions.append(uh)
+        results.append(dict(gdl=len(free), nnz=reduced.nnz, iteraciones_pcg=iterations,
+                            solucion_s=perf_counter()-started_solve))
+    started_postprocess = perf_counter()
+    accum = np.zeros((len(results), 7))
+    for ids, gradient, center, intercept, tets, volumes in elements:
         q, w = quadrature(tets, volumes)
-        u, grad, _ = exact(q)
-        projected_gradient = gradient @ uh[ids]
-        projected = uh[ids].mean() + (q-center) @ projected_gradient
-        error_l2 += w @ ((u-projected)**2)
-        norm_l2 += w @ (u*u)
-        error_h1 += w @ np.sum((grad-projected_gradient)**2, axis=1)
-        norm_h1 += w @ np.sum(grad*grad, axis=1)
-        vertex_values = exact(points[ids])[0]
-        vertex_projection = uh[ids].mean()+(points[ids]-center)@projected_gradient
-        linf = max(linf, np.max(np.abs(vertex_values-vertex_projection)))
-        scale = max(scale, np.max(np.abs(vertex_values)))
-        nodal = max(nodal, np.max(np.abs(vertex_values-uh[ids])))
-    return dict(gdl=len(free), nnz=reduced.nnz, l2=np.sqrt(error_l2/norm_l2),
-                h1=np.sqrt(error_h1/norm_h1), linf=linf/scale, error_nodal_max=nodal,
-                ensamblaje_s=assembled-started, solucion_s=solved-assembled,
-                iteraciones_pcg=iterations, kappa=condition_number(reduced) if estimate else None,
-                rss_kib=resource.getrusage(resource.RUSAGE_SELF).ru_maxrss)
+        for i, (function, uh) in enumerate(zip(exacts, solutions)):
+            u, grad, _ = function(q)
+            cell_value = intercept @ uh[ids]
+            projected_gradient = gradient @ uh[ids]
+            projected = cell_value + (q-center) @ projected_gradient
+            accum[i, :4] += [w @ ((u-projected)**2), w @ (u*u),
+                             w @ np.sum((grad-projected_gradient)**2, axis=1),
+                             w @ np.sum(grad*grad, axis=1)]
+            vertex_values = function(points[ids])[0]
+            vertex_projection = cell_value+(points[ids]-center)@projected_gradient
+            accum[i, 4:] = np.maximum(accum[i, 4:], [np.max(np.abs(vertex_values-vertex_projection)),
+                                                     np.max(np.abs(vertex_values)),
+                                                     np.max(np.abs(vertex_values-uh[ids]))])
+    started_conditioning = perf_counter()
+    kappa = condition_number(reduced) if estimate else None
+    ended = perf_counter()
+    for report, (err_l2, norm_l2, err_h1, norm_h1, linf, scale, nodal) in zip(results, accum):
+        report.update(l2=np.sqrt(err_l2/norm_l2), h1=np.sqrt(err_h1/norm_h1), linf=linf/scale,
+                      error_nodal_max=nodal, ensamblaje_s=assembled-started, kappa=kappa,
+                      posproceso_s=started_conditioning-started_postprocess,
+                      kappa_s=ended-started_conditioning if estimate else None,
+                      total_s=ended-started,
+                      rss_kib=peak_rss_kib())
+    if patch:
+        results[0]['parche'] = results[1]
+    return results[0]
 
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('node')
     parser.add_argument('ele')
-    parser.add_argument('--parche', action='store_true')
+    parser.add_argument('--solver', choices=['polydim', 'builtin', 'p1'], default='builtin')
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('--parche', action='store_true')
+    mode.add_argument('--con-parche', action='store_true')
     parser.add_argument('--sin-kappa', action='store_true')
     args = parser.parse_args()
     print(json.dumps(solve(*read_regn(args.node, args.ele),
                            exact=linear_solution if args.parche else solution,
-                           estimate=not args.sin_kappa), indent=2))
+                           estimate=not args.sin_kappa, solver=args.solver,
+                           patch=args.con_parche), indent=2, allow_nan=False))

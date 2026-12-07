@@ -18,13 +18,16 @@ def data_rows(text):
 
 
 def regn(text):
-    rows=data_rows(text);count=int(next(rows)[0]);regions=[]
+    return list(regn_regions(data_rows(text)))
+
+
+def regn_regions(rows):
+    count = int(next(rows)[0])
     for _ in range(count):
         header=next(rows);faces=[]
         for _ in range(int(header[1])):
             row=next(rows);n=int(row[1]);faces.append(tuple(map(int,row[2:2+n])))
-        regions.append(faces)
-    return regions
+        yield faces
 
 
 def validate(root,exe):
