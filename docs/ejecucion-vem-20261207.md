@@ -499,3 +499,168 @@ sin fallos de evaluación geométrica. Se comprobó `--resume --stage all`
 sobre ese directorio y se verificaron los hashes de los nueve
 resultados contra `COMPLETADO.json`. La campaña de escala completa
 quedó sin iniciar.
+
+## 2026-12-07 · Preparación de C3
+
+Se escribió el [prerregistro](preregistro-c2-c3.md) antes de consultar
+resultados de C2. Las mediciones anteriores de C1, V1 y el piloto V2
+sirvieron como antecedentes. D-03 sigue pendiente.
+
+### Diagnóstico diferencial de Face
+
+El subdirectorio `frozen/oracle` no existe en el archivo C1 disponible.
+Se usó la copia archivada para Edge en
+`runs/random_1000_s1/edge/oracle`, copiada al directorio de trabajo antes
+de importar. En cada una de las 24 mallas de 500 y 1.000 vértices objetivo
+se compararon identificadores de celda canonizados por orden de primera
+aparición. Las dos implementaciones coincidieron en su cobertura y en
+cada partición completa producida.
+
+| Criterio | Particiones idénticas | Fallan por cobertura en ambos | Pasa V0 en ambos |
+|---|---:|---:|---:|
+| Face área | 9/24 | 15/24 | 3/24 |
+| Face radio | 17/24 | 7/24 | 3/24 |
+
+Las seis particiones completas por área que fallan V0 tienen aristas de
+frontera no manifold. Una también tiene un enlace de vértice desconectado.
+Las 14 particiones completas por radio que fallan V0 tienen aristas de
+frontera no manifold y ocho tienen además enlaces de vértice desconectados.
+El resultado apunta al método de reparación para estas entradas. El port
+C++ quedó operativo como comparador sujeto a V0. El oráculo Edge entregó
+24 particiones completas y 23 pasaron V0. En la restante el gate detectó
+tetraedros desconectados por cara y una arista de frontera no manifold.
+En el registro sintético más amplio de C1, Face sin reparación falla
+principalmente por caras internas de barrera. Edge tiene además tres
+mallas rechazadas por desconexión. En las 61 entradas de
+`real-results.json` de C1, los 46 fallos de Edge tienen trazas de
+desconexión. Face con reparación por área registra 57 fallos de cobertura
+y uno de desconexión, y por radio registra 56 y uno respectivamente.
+La comparación de errores Face y Edge queda condicionada a la cobertura
+V0 que se informe por entrada.
+
+### Dependencias e implementación
+
+| Dependencia | Versión fijada | Compilación y formato |
+|---|---|---|
+| Voro++ | 0.4.6, `b0dac575a47af0f90b5b100e6dc199a493c7cb83` | Biblioteca estática. Exportador C++ con 17 cifras, semillas uniformes, recorte al cubo unitario y unificación de vértices geométricamente coincidentes con tolerancia 1e-11. |
+| VoroCrust | `b5e0859d510e3c7134f9ec045bdbb846d15ca3db` | Release con OpenMP. GCC 15 requiere `-include cstdint` por el uso de `SIZE_MAX`. El [parche local](../tools/vorocrust-connectivity.patch) fija la semilla y exporta la incidencia cara–semilla que el VCG de PFLOTRAN omite. `GENERATE_VCG_FILE` activa la malla explícita. |
+| fTetWild | `8118f810478e0e65a7bf2d8cecdc5e203a876e97` | Release con TBB habilitado y un hilo de ejecución. Deshabilitar TBB deja una inclusión de `oneapi/tbb.h` sin resolver. Se activó CMP0169 en modo OLD dentro de las recetas de libigl que invocan `FetchContent_Populate` y se extrajo `libgmp-dev` 6.3.0 del paquete Ubuntu fijado, sin instalación de sistema. Salida Medit ASCII. |
+| Sorgente | `8274b2e4d05c47ce65316597cd9a5377a7fdef46` | Cinco niveles publicados de `tet-anisotropic` en REGN_FACE. |
+| PolyDiM, Matplotlib | 4.0.2, 3.10.8 | La campaña congela la extensión y librerías de PolyDiM. El informe de instalación de Matplotlib en `ext/matplotlib-c3/install.json` conserva versiones y hashes de ruedas. |
+
+Voro++ ajusta el número de semillas al número objetivo de vértices. En
+VoroCrust, `R_MAX` controla el radio máximo y se calibra por dominio.
+`R_MIN=0` usa el modo de superficie limpia y se conservan las
+restricciones locales de rasgos de VoroCrust, con `LIP_CONST=0.5`. El historial de intentos y
+la desviación de GDL quedan en el checkpoint. La conversión de VoroCrust
+unifica IDs a distancia de redondeo dentro de 1e-11 de la diagonal y
+descarta caras colapsadas. Ambas salidas pasan el mismo gate de incidencias y enlaces por medio de una subdivisión interna
+conforme. REGN_FACE conserva las caras poligonales originales. El objetivo
+de calibración es el total de vértices y el solver informa los GDL libres.
+
+V5 ordena por tamaño los 58 aceptados de la selección C1 y sortea un
+modelo por cada uno de 20 bloques consecutivos, con semilla 20261207.
+fTetWild usa `-l` de 0,03, 0,021 y 0,015 de la diagonal de la caja.
+Se fijaron estos valores tras el piloto de mallado C3 y antes de leer
+resultados de C2. Los niveles piloto 0,12, 0,075 y 0,047 dejaban varios
+casos sin GDL interiores. Tratamientos y solvers comparten la misma
+tetraedrización dentro de cada repetición. fTetWild usa aleatoriedad
+interna y produjo mallas distintas aun con un hilo en las pruebas de
+repetición. Para inferencia se usa la primera repetición de cada nivel.
+El análisis de costo incluye las repeticiones y cuenta las mallas
+distintas por hash.
+La solución fabricada original se evalúa en las coordenadas de cada
+dominio y en sus vértices de Dirichlet. V3 usa perturbaciones de fracción
+de paso local 1e-6 y 1e-3 en los vértices interiores de Grid. Para Random
+agrega errores relativos integrados sobre celdas que contienen al menos
+un tetraedro con diedro mínimo menor a 5°.
+
+V7 usa rigidez VEM escalar, densidad y velocidad unitaria, y masa por
+vértice igual al volumen elemental dividido por el número de vértices.
+Además de la cota elemental, el humo calcula el autovalor global con
+Dirichlet homogéneo en la variable dinámica. La interfaz 3D usada de
+PolyDiM implementa el caso elíptico escalar. Quedó fuera la extensión a
+elasticidad vectorial con masa consistente o concentrada.
+
+### Lanzamiento y análisis
+
+Ejecutar después del cierre de C2, desde la raíz del repositorio. C3
+escribe bajo `c3/`, usa un proceso de cómputo por vez y limita su espacio
+de direcciones a 13 GiB. Los fallos individuales cuentan en los
+denominadores de cobertura y quedan en los checkpoints y trazas.
+
+```bash
+base=/home/vgonzalez/Tesis-experiments/vem-20261207
+OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=1 nice -n 19 \
+  "$base/ext/venv-polydim/bin/python" -I tools/run_c3.py \
+  --root "$base/c3" --stage all
+```
+
+Agregar `--resume` para recuperar la configuración congelada y
+`--status` para consultar marcadores. El análisis acepta como entrada un
+directorio exportado por el orquestador, con `v2.json`, `v4-pares.json` y
+opcionalmente `v4-mallas.json`, `v0-mallas.json` por entrada y los resultados
+geométricos `e1-e2.json`, `e4.json` y `e5.json`. Si V2
+carece del diámetro medido, la regresión usa las nuevas mallas de V6 con
+diámetro calculado por celda y reporta las series aparte. Las etapas de
+costo repiten el mallado, la aglomeración y los solvers tres veces y
+conservan un calentamiento más diez medidas en 64k. El costo de calibrar
+las líneas base directas se registra por intento. El frente principal
+usa el costo de la densidad elegida. Las cifras de humo solo verifican
+el flujo. El humo omite repeticiones y usa los dos modelos seleccionados
+con menos vértices de superficie.
+
+```bash
+OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=1 nice -n 19 \
+  "$base/ext/venv-polydim/bin/python" -I tools/analyze_c2_c3.py \
+  --c3 "$base/c3" --output results/c2-c3
+```
+
+El presupuesto de planificación para C3 es **60 a 120 h de pared**.
+Se estimó con los tiempos de 1k y 4k previos y la extrapolación archivada
+del piloto hasta 256k. Un caso central de 80 soluciones por nivel en V6
+y 1, 5, 30, 100 y 400 s por solución da unas 54 h para esa etapa con
+3, 3, 3, 11 y 3 repeticiones. El resto cubre V3, V5, el control externo,
+Voronoi y V7. Refinamiento real, calibración de VoroCrust, κ₂ y
+elegibilidad pueden mover la duración fuera de este intervalo.
+
+### Resultado del humo integral
+
+`c3/smoke-entrega` completó las seis etapas en **205,39 s**. Se reanudó
+con `--resume`, se consultó `--status` y se verificaron los seis hashes de
+`COMPLETADO.json`. CTest Release pasó **14/14** y unittest con PolyDiM y
+el ejecutable Release de CLI pasó **30/30**. El [análisis del humo](../results/c3-smoke/)
+contiene CSV, JSON, PDF y PNG. El humo tiene dos escalas Voro++ y carece
+de la exportación C2, por lo que las tablas de tasas, geometría y
+Spearman se generan sin observaciones inferenciales.
+
+- Voro++ produjo **985 y 4.095 vértices**, con 684 y 3.316 GDL libres.
+  Pasó V0 y resolvió con builtin y PolyDiM en ambos niveles.
+- VoroCrust produjo **1.812 vértices y 515 celdas** en el cubo, con 1.589
+  GDL libres. Pasó V0 y resolvió con ambos solvers. La desviación del
+  objetivo de 1.000 vértices fue 81,2 %. En Thingi10K 95794, dos radios
+  dieron 21.875 vértices y excedieron el tope de humo de 6.000. En
+  99276 se agotaron 25 s durante la generación de esferas de la
+  superficie. El modo completo aumenta el tiempo por intento a 900 s
+  y registra los casos que excedan su presupuesto. Voro++ sigue
+  disponible como referencia independiente del cubo si VoroCrust no
+  entrega curvas comparables en los dominios reales.
+- El humo integral de fTetWild se ejecutó sobre 95794 y 99276 con
+  `-l 0.18`. Ambos dominios pasaron V0 y resolvieron Poisson P1, con
+  65 y 217 vértices y cero GDL libres. Se probaron además los tres
+  niveles definitivos de refinamiento en los mismos modelos.
+- V3 registró 22 soluciones, 14 exclusiones por V0 y cuatro fallos.
+  PolyDiM reportó volumen incompatible con la frontera en algunos
+  casos de Grid perturbada con ε=1e-6. El control grueso de Sorgente
+  resolvió con ambos solvers.
+- V7 verificó la desigualdad espectral global para los dos tratamientos
+  Random de 1.000 vértices. Los cuatro casos del humo real produjeron
+  cotas elementales. Como esas mallas no tenían GDL interiores, no
+  tenían un autovalor global de Dirichlet que contrastar. Las pruebas
+  de Python cubren la verificación global con uno y dos GDL libres.
+
+Quedan pendientes las corridas de escala completa, la cobertura a
+256k, la calibración real de VoroCrust, la validación de D-03 y la
+inferencia C2+C3. C3 usa la estabilización dofi-dofi de los solvers ya
+integrados. El barrido secundario D-recipe y fusión de caras no forma
+parte del driver. La comparación de Edge usa la variante archivada.

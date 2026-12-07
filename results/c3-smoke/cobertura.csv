@@ -1,0 +1,59 @@
+experimento,variante,solver,estado,etapa,causa,n
+v2-voro,voro,builtin,resuelto,,,2
+v2-voro,voro,polydim,resuelto,,,2
+v3,tetraedros,p1,resuelto,,{},3
+v3,tetraedros,builtin,resuelto,,{},3
+v3,tetraedros,polydim,resuelto,,{},2
+v3,cavity-ascending,builtin,resuelto,,{},3
+v3,cavity-ascending,polydim,resuelto,,{},2
+v3,edge,builtin,resuelto,,{},1
+v3,edge,polydim,resuelto,,{},1
+v3,pairs,builtin,resuelto,,{},3
+v3,pairs,polydim,resuelto,,{},2
+v3,face-area-repair,,error,aglomeracion,"subprocess.CalledProcessError: Command '['/usr/bin/time', '-f', '%M', '-o', PosixPath('/home/vgonzalez/Tesis-experiments/vem-20261207/c3/smoke-entrega/data/v3/random-1000-1-0/face-area-repair.agl.rss'), PosixPath('/home/vgonzalez/Tesis-experiments/vem-20261207/c3/smoke-entrega/frozen/experiment'), PosixPath('/home/vgonzalez/Tesis-experiments/vem-20261207/c3/smoke-entrega/data/v3/random-1000-1-0/input.node'), PosixPath('/home/vgonzalez/Tesis-experiments/vem-20261207/c3/smoke-entrega/data/v3/random-1000-1-0/input.ele'), 'face-area-repair', PosixPath('/home/vgonzalez/Tesis-experiments/vem-20261207/c3/smoke-entrega/data/v3/random-1000-1-0/face-area-repair')]' returned non-zero exit status 1.",1
+v3,face-incircle-repair,builtin,excluido_v0,,"{'frontera_no_manifold_arista': 25, 'frontera_no_manifold_vertice': 1}",1
+v3,face-incircle-repair,polydim,excluido_v0,,"{'frontera_no_manifold_arista': 25, 'frontera_no_manifold_vertice': 1}",1
+v3,tetraedros,polydim,error,,ValueError: Volumen PolyDiM incompatible con la frontera en celda 35,1
+v3,cavity-ascending,polydim,error,,ValueError: Volumen PolyDiM incompatible con la frontera en celda 317,1
+v3,edge,builtin,excluido_v0,,"{'frontera_no_manifold_arista': 3, 'tetraedros_desconectados': 3}",1
+v3,edge,polydim,excluido_v0,,"{'frontera_no_manifold_arista': 3, 'tetraedros_desconectados': 3}",1
+v3,pairs,polydim,error,,ValueError: Volumen PolyDiM incompatible con la frontera en celda 35,1
+v3,face-area-repair,builtin,excluido_v0,,{'frontera_no_manifold_arista': 1},2
+v3,face-area-repair,polydim,excluido_v0,,{'frontera_no_manifold_arista': 1},2
+v3,face-incircle-repair,builtin,excluido_v0,,{'frontera_no_manifold_arista': 1},2
+v3,face-incircle-repair,polydim,excluido_v0,,{'frontera_no_manifold_arista': 1},2
+v3,edge,builtin,excluido_v0,,"{'tetraedros_desconectados': 3, 'frontera_no_manifold_arista': 3}",1
+v3,edge,polydim,excluido_v0,,"{'tetraedros_desconectados': 3, 'frontera_no_manifold_arista': 3}",1
+v3,control,builtin,resuelto,,,1
+v3,control,polydim,resuelto,,,1
+v5,tetraedros,p1,resuelto,,{},2
+v5,tetraedros,builtin,resuelto,,{},2
+v5,tetraedros,polydim,resuelto,,{},2
+v5,cavity-ascending,builtin,resuelto,,{},2
+v5,cavity-ascending,polydim,resuelto,,{},2
+v5,edge,builtin,resuelto,,{},1
+v5,edge,polydim,resuelto,,{},1
+v5,pairs,builtin,resuelto,,{},2
+v5,pairs,polydim,resuelto,,{},2
+v5,face-area-repair,builtin,resuelto,,{},2
+v5,face-area-repair,polydim,resuelto,,{},2
+v5,face-incircle-repair,builtin,resuelto,,{},2
+v5,face-incircle-repair,polydim,resuelto,,{},2
+v5,,,error,mallado,"ValueError: VoroCrust sin malla V0 válida: [{'r_max': np.float64(0.6217782932992905), 'traza': '/home/vgonzalez/Tesis-experiments/vem-20261207/c3/smoke-entrega/data/v5/thingi-95794-0-crust/input-r0/vc.log', 'mallado_s': 12.851187541999934, 'vertices': 21875, 'causa': '21875 vértices exceden el tope de humo 6000'}, {'r_max': np.float64(1.0570230986087938), 'traza': '/home/vgonzalez/Tesis-experiments/vem-20261207/c3/smoke-entrega/data/v5/thingi-95794-0-crust/input-r1/vc.log', 'mallado_s': 12.950618367000061, 'vertices': 21875, 'causa': '21875 vértices exceden el tope de humo 6000'}]",1
+v5,edge,builtin,excluido_v0,,"{'frontera_no_manifold_arista': 6, 'tetraedros_desconectados': 6}",1
+v5,edge,polydim,excluido_v0,,"{'frontera_no_manifold_arista': 6, 'tetraedros_desconectados': 6}",1
+v5,,,error,mallado,"ValueError: VoroCrust sin malla V0 válida: [{'r_max': np.float64(0.4160256400133791), 'traza': '/home/vgonzalez/Tesis-experiments/vem-20261207/c3/smoke-entrega/data/v5/thingi-99276-0-crust/input-r0/vc.log', 'causa': ""Command '[PosixPath('/home/vgonzalez/Tesis-experiments/vem-20261207/c3/smoke-entrega/frozen/vorocrust'), '-vc', 'vc.in']' timed out after 25 seconds"", 'pared_s': 25.0084796000001}]",1
+v5,vorocrust,builtin,resuelto,,,1
+v5,vorocrust,polydim,resuelto,,,1
+v6-total,tetraedros,p1,resuelto,,{},1
+v6-total,tetraedros,builtin,resuelto,,{},1
+v6-total,tetraedros,polydim,resuelto,,{},1
+v6-total,cavity-ascending,builtin,resuelto,,{},1
+v6-total,cavity-ascending,polydim,resuelto,,{},1
+v6-total,edge,builtin,resuelto,,{},1
+v6-total,edge,polydim,resuelto,,{},1
+v6-total,pairs,builtin,resuelto,,{},1
+v6-total,pairs,polydim,resuelto,,{},1
+v6-total,face-area-repair,,error,aglomeracion,"subprocess.CalledProcessError: Command '['/usr/bin/time', '-f', '%M', '-o', PosixPath('/home/vgonzalez/Tesis-experiments/vem-20261207/c3/smoke-entrega/data/v6-total/random-1000-1/face-area-repair.agl.rss'), PosixPath('/home/vgonzalez/Tesis-experiments/vem-20261207/c3/smoke-entrega/frozen/experiment'), PosixPath('/home/vgonzalez/Tesis-experiments/vem-20261207/c3/smoke-entrega/data/v6-total/random-1000-1/input.node'), PosixPath('/home/vgonzalez/Tesis-experiments/vem-20261207/c3/smoke-entrega/data/v6-total/random-1000-1/input.ele'), 'face-area-repair', PosixPath('/home/vgonzalez/Tesis-experiments/vem-20261207/c3/smoke-entrega/data/v6-total/random-1000-1/face-area-repair')]' returned non-zero exit status 1.",1
+v6-total,face-incircle-repair,builtin,excluido_v0,,"{'frontera_no_manifold_arista': 25, 'frontera_no_manifold_vertice': 1}",1
+v6-total,face-incircle-repair,polydim,excluido_v0,,"{'frontera_no_manifold_arista': 25, 'frontera_no_manifold_vertice': 1}",1

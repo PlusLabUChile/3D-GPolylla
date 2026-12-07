@@ -1,0 +1,524 @@
+[
+  {
+    "experimento": "v2-voro",
+    "variante": "voro",
+    "solver": "builtin",
+    "estado": "resuelto",
+    "etapa": null,
+    "causa": "",
+    "n": 2
+  },
+  {
+    "experimento": "v2-voro",
+    "variante": "voro",
+    "solver": "polydim",
+    "estado": "resuelto",
+    "etapa": null,
+    "causa": "",
+    "n": 2
+  },
+  {
+    "experimento": "v3",
+    "variante": "tetraedros",
+    "solver": "p1",
+    "estado": "resuelto",
+    "etapa": null,
+    "causa": "{}",
+    "n": 3
+  },
+  {
+    "experimento": "v3",
+    "variante": "tetraedros",
+    "solver": "builtin",
+    "estado": "resuelto",
+    "etapa": null,
+    "causa": "{}",
+    "n": 3
+  },
+  {
+    "experimento": "v3",
+    "variante": "tetraedros",
+    "solver": "polydim",
+    "estado": "resuelto",
+    "etapa": null,
+    "causa": "{}",
+    "n": 2
+  },
+  {
+    "experimento": "v3",
+    "variante": "cavity-ascending",
+    "solver": "builtin",
+    "estado": "resuelto",
+    "etapa": null,
+    "causa": "{}",
+    "n": 3
+  },
+  {
+    "experimento": "v3",
+    "variante": "cavity-ascending",
+    "solver": "polydim",
+    "estado": "resuelto",
+    "etapa": null,
+    "causa": "{}",
+    "n": 2
+  },
+  {
+    "experimento": "v3",
+    "variante": "edge",
+    "solver": "builtin",
+    "estado": "resuelto",
+    "etapa": null,
+    "causa": "{}",
+    "n": 1
+  },
+  {
+    "experimento": "v3",
+    "variante": "edge",
+    "solver": "polydim",
+    "estado": "resuelto",
+    "etapa": null,
+    "causa": "{}",
+    "n": 1
+  },
+  {
+    "experimento": "v3",
+    "variante": "pairs",
+    "solver": "builtin",
+    "estado": "resuelto",
+    "etapa": null,
+    "causa": "{}",
+    "n": 3
+  },
+  {
+    "experimento": "v3",
+    "variante": "pairs",
+    "solver": "polydim",
+    "estado": "resuelto",
+    "etapa": null,
+    "causa": "{}",
+    "n": 2
+  },
+  {
+    "experimento": "v3",
+    "variante": "face-area-repair",
+    "solver": null,
+    "estado": "error",
+    "etapa": "aglomeracion",
+    "causa": "subprocess.CalledProcessError: Command '['/usr/bin/time', '-f', '%M', '-o', PosixPath('/home/vgonzalez/Tesis-experiments/vem-20261207/c3/smoke-entrega/data/v3/random-1000-1-0/face-area-repair.agl.rss'), PosixPath('/home/vgonzalez/Tesis-experiments/vem-20261207/c3/smoke-entrega/frozen/experiment'), PosixPath('/home/vgonzalez/Tesis-experiments/vem-20261207/c3/smoke-entrega/data/v3/random-1000-1-0/input.node'), PosixPath('/home/vgonzalez/Tesis-experiments/vem-20261207/c3/smoke-entrega/data/v3/random-1000-1-0/input.ele'), 'face-area-repair', PosixPath('/home/vgonzalez/Tesis-experiments/vem-20261207/c3/smoke-entrega/data/v3/random-1000-1-0/face-area-repair')]' returned non-zero exit status 1.",
+    "n": 1
+  },
+  {
+    "experimento": "v3",
+    "variante": "face-incircle-repair",
+    "solver": "builtin",
+    "estado": "excluido_v0",
+    "etapa": null,
+    "causa": "{'frontera_no_manifold_arista': 25, 'frontera_no_manifold_vertice': 1}",
+    "n": 1
+  },
+  {
+    "experimento": "v3",
+    "variante": "face-incircle-repair",
+    "solver": "polydim",
+    "estado": "excluido_v0",
+    "etapa": null,
+    "causa": "{'frontera_no_manifold_arista': 25, 'frontera_no_manifold_vertice': 1}",
+    "n": 1
+  },
+  {
+    "experimento": "v3",
+    "variante": "tetraedros",
+    "solver": "polydim",
+    "estado": "error",
+    "etapa": null,
+    "causa": "ValueError: Volumen PolyDiM incompatible con la frontera en celda 35",
+    "n": 1
+  },
+  {
+    "experimento": "v3",
+    "variante": "cavity-ascending",
+    "solver": "polydim",
+    "estado": "error",
+    "etapa": null,
+    "causa": "ValueError: Volumen PolyDiM incompatible con la frontera en celda 317",
+    "n": 1
+  },
+  {
+    "experimento": "v3",
+    "variante": "edge",
+    "solver": "builtin",
+    "estado": "excluido_v0",
+    "etapa": null,
+    "causa": "{'frontera_no_manifold_arista': 3, 'tetraedros_desconectados': 3}",
+    "n": 1
+  },
+  {
+    "experimento": "v3",
+    "variante": "edge",
+    "solver": "polydim",
+    "estado": "excluido_v0",
+    "etapa": null,
+    "causa": "{'frontera_no_manifold_arista': 3, 'tetraedros_desconectados': 3}",
+    "n": 1
+  },
+  {
+    "experimento": "v3",
+    "variante": "pairs",
+    "solver": "polydim",
+    "estado": "error",
+    "etapa": null,
+    "causa": "ValueError: Volumen PolyDiM incompatible con la frontera en celda 35",
+    "n": 1
+  },
+  {
+    "experimento": "v3",
+    "variante": "face-area-repair",
+    "solver": "builtin",
+    "estado": "excluido_v0",
+    "etapa": null,
+    "causa": "{'frontera_no_manifold_arista': 1}",
+    "n": 2
+  },
+  {
+    "experimento": "v3",
+    "variante": "face-area-repair",
+    "solver": "polydim",
+    "estado": "excluido_v0",
+    "etapa": null,
+    "causa": "{'frontera_no_manifold_arista': 1}",
+    "n": 2
+  },
+  {
+    "experimento": "v3",
+    "variante": "face-incircle-repair",
+    "solver": "builtin",
+    "estado": "excluido_v0",
+    "etapa": null,
+    "causa": "{'frontera_no_manifold_arista': 1}",
+    "n": 2
+  },
+  {
+    "experimento": "v3",
+    "variante": "face-incircle-repair",
+    "solver": "polydim",
+    "estado": "excluido_v0",
+    "etapa": null,
+    "causa": "{'frontera_no_manifold_arista': 1}",
+    "n": 2
+  },
+  {
+    "experimento": "v3",
+    "variante": "edge",
+    "solver": "builtin",
+    "estado": "excluido_v0",
+    "etapa": null,
+    "causa": "{'tetraedros_desconectados': 3, 'frontera_no_manifold_arista': 3}",
+    "n": 1
+  },
+  {
+    "experimento": "v3",
+    "variante": "edge",
+    "solver": "polydim",
+    "estado": "excluido_v0",
+    "etapa": null,
+    "causa": "{'tetraedros_desconectados': 3, 'frontera_no_manifold_arista': 3}",
+    "n": 1
+  },
+  {
+    "experimento": "v3",
+    "variante": "control",
+    "solver": "builtin",
+    "estado": "resuelto",
+    "etapa": null,
+    "causa": "",
+    "n": 1
+  },
+  {
+    "experimento": "v3",
+    "variante": "control",
+    "solver": "polydim",
+    "estado": "resuelto",
+    "etapa": null,
+    "causa": "",
+    "n": 1
+  },
+  {
+    "experimento": "v5",
+    "variante": "tetraedros",
+    "solver": "p1",
+    "estado": "resuelto",
+    "etapa": null,
+    "causa": "{}",
+    "n": 2
+  },
+  {
+    "experimento": "v5",
+    "variante": "tetraedros",
+    "solver": "builtin",
+    "estado": "resuelto",
+    "etapa": null,
+    "causa": "{}",
+    "n": 2
+  },
+  {
+    "experimento": "v5",
+    "variante": "tetraedros",
+    "solver": "polydim",
+    "estado": "resuelto",
+    "etapa": null,
+    "causa": "{}",
+    "n": 2
+  },
+  {
+    "experimento": "v5",
+    "variante": "cavity-ascending",
+    "solver": "builtin",
+    "estado": "resuelto",
+    "etapa": null,
+    "causa": "{}",
+    "n": 2
+  },
+  {
+    "experimento": "v5",
+    "variante": "cavity-ascending",
+    "solver": "polydim",
+    "estado": "resuelto",
+    "etapa": null,
+    "causa": "{}",
+    "n": 2
+  },
+  {
+    "experimento": "v5",
+    "variante": "edge",
+    "solver": "builtin",
+    "estado": "resuelto",
+    "etapa": null,
+    "causa": "{}",
+    "n": 1
+  },
+  {
+    "experimento": "v5",
+    "variante": "edge",
+    "solver": "polydim",
+    "estado": "resuelto",
+    "etapa": null,
+    "causa": "{}",
+    "n": 1
+  },
+  {
+    "experimento": "v5",
+    "variante": "pairs",
+    "solver": "builtin",
+    "estado": "resuelto",
+    "etapa": null,
+    "causa": "{}",
+    "n": 2
+  },
+  {
+    "experimento": "v5",
+    "variante": "pairs",
+    "solver": "polydim",
+    "estado": "resuelto",
+    "etapa": null,
+    "causa": "{}",
+    "n": 2
+  },
+  {
+    "experimento": "v5",
+    "variante": "face-area-repair",
+    "solver": "builtin",
+    "estado": "resuelto",
+    "etapa": null,
+    "causa": "{}",
+    "n": 2
+  },
+  {
+    "experimento": "v5",
+    "variante": "face-area-repair",
+    "solver": "polydim",
+    "estado": "resuelto",
+    "etapa": null,
+    "causa": "{}",
+    "n": 2
+  },
+  {
+    "experimento": "v5",
+    "variante": "face-incircle-repair",
+    "solver": "builtin",
+    "estado": "resuelto",
+    "etapa": null,
+    "causa": "{}",
+    "n": 2
+  },
+  {
+    "experimento": "v5",
+    "variante": "face-incircle-repair",
+    "solver": "polydim",
+    "estado": "resuelto",
+    "etapa": null,
+    "causa": "{}",
+    "n": 2
+  },
+  {
+    "experimento": "v5",
+    "variante": null,
+    "solver": null,
+    "estado": "error",
+    "etapa": "mallado",
+    "causa": "ValueError: VoroCrust sin malla V0 válida: [{'r_max': np.float64(0.6217782932992905), 'traza': '/home/vgonzalez/Tesis-experiments/vem-20261207/c3/smoke-entrega/data/v5/thingi-95794-0-crust/input-r0/vc.log', 'mallado_s': 12.851187541999934, 'vertices': 21875, 'causa': '21875 vértices exceden el tope de humo 6000'}, {'r_max': np.float64(1.0570230986087938), 'traza': '/home/vgonzalez/Tesis-experiments/vem-20261207/c3/smoke-entrega/data/v5/thingi-95794-0-crust/input-r1/vc.log', 'mallado_s': 12.950618367000061, 'vertices': 21875, 'causa': '21875 vértices exceden el tope de humo 6000'}]",
+    "n": 1
+  },
+  {
+    "experimento": "v5",
+    "variante": "edge",
+    "solver": "builtin",
+    "estado": "excluido_v0",
+    "etapa": null,
+    "causa": "{'frontera_no_manifold_arista': 6, 'tetraedros_desconectados': 6}",
+    "n": 1
+  },
+  {
+    "experimento": "v5",
+    "variante": "edge",
+    "solver": "polydim",
+    "estado": "excluido_v0",
+    "etapa": null,
+    "causa": "{'frontera_no_manifold_arista': 6, 'tetraedros_desconectados': 6}",
+    "n": 1
+  },
+  {
+    "experimento": "v5",
+    "variante": null,
+    "solver": null,
+    "estado": "error",
+    "etapa": "mallado",
+    "causa": "ValueError: VoroCrust sin malla V0 válida: [{'r_max': np.float64(0.4160256400133791), 'traza': '/home/vgonzalez/Tesis-experiments/vem-20261207/c3/smoke-entrega/data/v5/thingi-99276-0-crust/input-r0/vc.log', 'causa': \"Command '[PosixPath('/home/vgonzalez/Tesis-experiments/vem-20261207/c3/smoke-entrega/frozen/vorocrust'), '-vc', 'vc.in']' timed out after 25 seconds\", 'pared_s': 25.0084796000001}]",
+    "n": 1
+  },
+  {
+    "experimento": "v5",
+    "variante": "vorocrust",
+    "solver": "builtin",
+    "estado": "resuelto",
+    "etapa": null,
+    "causa": "",
+    "n": 1
+  },
+  {
+    "experimento": "v5",
+    "variante": "vorocrust",
+    "solver": "polydim",
+    "estado": "resuelto",
+    "etapa": null,
+    "causa": "",
+    "n": 1
+  },
+  {
+    "experimento": "v6-total",
+    "variante": "tetraedros",
+    "solver": "p1",
+    "estado": "resuelto",
+    "etapa": null,
+    "causa": "{}",
+    "n": 1
+  },
+  {
+    "experimento": "v6-total",
+    "variante": "tetraedros",
+    "solver": "builtin",
+    "estado": "resuelto",
+    "etapa": null,
+    "causa": "{}",
+    "n": 1
+  },
+  {
+    "experimento": "v6-total",
+    "variante": "tetraedros",
+    "solver": "polydim",
+    "estado": "resuelto",
+    "etapa": null,
+    "causa": "{}",
+    "n": 1
+  },
+  {
+    "experimento": "v6-total",
+    "variante": "cavity-ascending",
+    "solver": "builtin",
+    "estado": "resuelto",
+    "etapa": null,
+    "causa": "{}",
+    "n": 1
+  },
+  {
+    "experimento": "v6-total",
+    "variante": "cavity-ascending",
+    "solver": "polydim",
+    "estado": "resuelto",
+    "etapa": null,
+    "causa": "{}",
+    "n": 1
+  },
+  {
+    "experimento": "v6-total",
+    "variante": "edge",
+    "solver": "builtin",
+    "estado": "resuelto",
+    "etapa": null,
+    "causa": "{}",
+    "n": 1
+  },
+  {
+    "experimento": "v6-total",
+    "variante": "edge",
+    "solver": "polydim",
+    "estado": "resuelto",
+    "etapa": null,
+    "causa": "{}",
+    "n": 1
+  },
+  {
+    "experimento": "v6-total",
+    "variante": "pairs",
+    "solver": "builtin",
+    "estado": "resuelto",
+    "etapa": null,
+    "causa": "{}",
+    "n": 1
+  },
+  {
+    "experimento": "v6-total",
+    "variante": "pairs",
+    "solver": "polydim",
+    "estado": "resuelto",
+    "etapa": null,
+    "causa": "{}",
+    "n": 1
+  },
+  {
+    "experimento": "v6-total",
+    "variante": "face-area-repair",
+    "solver": null,
+    "estado": "error",
+    "etapa": "aglomeracion",
+    "causa": "subprocess.CalledProcessError: Command '['/usr/bin/time', '-f', '%M', '-o', PosixPath('/home/vgonzalez/Tesis-experiments/vem-20261207/c3/smoke-entrega/data/v6-total/random-1000-1/face-area-repair.agl.rss'), PosixPath('/home/vgonzalez/Tesis-experiments/vem-20261207/c3/smoke-entrega/frozen/experiment'), PosixPath('/home/vgonzalez/Tesis-experiments/vem-20261207/c3/smoke-entrega/data/v6-total/random-1000-1/input.node'), PosixPath('/home/vgonzalez/Tesis-experiments/vem-20261207/c3/smoke-entrega/data/v6-total/random-1000-1/input.ele'), 'face-area-repair', PosixPath('/home/vgonzalez/Tesis-experiments/vem-20261207/c3/smoke-entrega/data/v6-total/random-1000-1/face-area-repair')]' returned non-zero exit status 1.",
+    "n": 1
+  },
+  {
+    "experimento": "v6-total",
+    "variante": "face-incircle-repair",
+    "solver": "builtin",
+    "estado": "excluido_v0",
+    "etapa": null,
+    "causa": "{'frontera_no_manifold_arista': 25, 'frontera_no_manifold_vertice': 1}",
+    "n": 1
+  },
+  {
+    "experimento": "v6-total",
+    "variante": "face-incircle-repair",
+    "solver": "polydim",
+    "estado": "excluido_v0",
+    "etapa": null,
+    "causa": "{'frontera_no_manifold_arista': 25, 'frontera_no_manifold_vertice': 1}",
+    "n": 1
+  }
+]
