@@ -106,15 +106,21 @@ def checkpoint(job):
     directory = destination/prefix.parent.name
     directory.mkdir(parents=True, exist_ok=True)
     report = directory/f'{prefix.name}.{solver}.json'
+    args = [sys.executable, '-I', __file__, '--malla', str(prefix), '--solver', solver]
+    checkpoint_command(args, report, dict(serie=prefix.parent.name, nivel=int(prefix.name), solver=solver))
+
+
+def checkpoint_command(args, report, context, timeout=1200, memory=None):
     if report.exists():
         return
     log = report.with_suffix('.log')
     temporary = report.with_suffix('.tmp')
-    args = [sys.executable, '-I', __file__, '--malla', str(prefix), '--solver', solver]
+    # prlimit runs before Python starts, avoiding unsafe preexec_fn in workers.
+    if memory is not None:
+        args = ['prlimit', f'--as={memory}:{memory}', '--', *args]
     with temporary.open('w') as output, log.open('w') as errors:
         try:
-            result = subprocess.run(args, stdout=output, stderr=errors, timeout=1200)
-            status = result.returncode
+            status = subprocess.run(args, stdout=output, stderr=errors, timeout=timeout).returncode
         except subprocess.TimeoutExpired:
             status = 'tiempo_agotado'
     if status == 0:
@@ -124,8 +130,7 @@ def checkpoint(job):
             status = 'salida_no_json'
     if status != 0:
         trace = log.read_text().strip().splitlines()
-        temporary.write_text(json.dumps(dict(serie=prefix.parent.name, nivel=int(prefix.name),
-                                             solver=solver, estado='error', codigo=status,
+        temporary.write_text(json.dumps(dict(context, estado='error', codigo=status,
                                              causa=trace[-1] if trace else str(status),
                                              traza=str(log)), indent=2)+'\n')
     temporary.replace(report)

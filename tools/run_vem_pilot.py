@@ -73,7 +73,7 @@ def prepare(c1, output, executable):
                 save(outcome, record)
 
 
-def solve_case(folder, variant, solver):
+def solve_case(folder, variant, solver, estimate=True):
     metadata = json.loads((folder/'entrada.json').read_text())
     points, tets, _ = load_mesh(metadata['nodos'], metadata['elementos'])
     record = json.loads((folder/f'{variant}.preparacion.json').read_text())
@@ -81,6 +81,8 @@ def solve_case(folder, variant, solver):
                   vertices=len(points), tetraedros=len(tets), estado=record['estado'])
     if report['estado'] != 'listo':
         return dict(report, causa=record['causa'])
+    if sha(record['membresia']) != record['sha256_pertenencia']:
+        raise ValueError('Hash de pertenencia inconsistente')
     membership = np.loadtxt(record['membresia'], dtype=int, ndmin=1)
     cells, gate = audit(points, tets, membership, topology(points, tets))
     report.update(gate, gate_estricto=gate['malla_valida'])
@@ -88,7 +90,7 @@ def solve_case(folder, variant, solver):
         return dict(report, estado='excluido_v0')
     ids = np.argsort(membership, kind='stable')
     groups = np.split(tets[ids], np.unique(membership[ids], return_index=True)[1][1:])
-    report.update(solve(points, cells, solver=solver, tetrahedra=groups), estado="resuelto")
+    report.update(solve(points, cells, solver=solver, tetrahedra=groups, estimate=estimate), estado="resuelto")
     return report
 
 

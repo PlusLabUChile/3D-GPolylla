@@ -143,7 +143,9 @@ def audit_one(path):
             fields=list(dict.fromkeys([*raw[0],*(key for row in details for key in row)]))
             with (folder/'quality_audited.details.csv').open('w') as f:
                 writer=csv.DictWriter(f,fieldnames=fields);writer.writeheader();writer.writerows(details)
-    checkpoint.write_text(json.dumps(report,indent=2)+'\n')
+    pending = checkpoint.with_suffix('.tmp')
+    pending.write_text(json.dumps(report,indent=2)+'\n')
+    pending.replace(checkpoint)
     return report
 
 

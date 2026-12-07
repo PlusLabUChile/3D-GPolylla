@@ -57,7 +57,7 @@ def run_job(job):
         for repetition in range(2):
             prefix=folder/f'quality_{repetition}'
             membership=prefix.with_suffix('.membership')
-            if variant=='edge' or 'legacy' in variant:
+            if variant=='edge' or ('legacy' in variant and not variant.startswith('cavity-')):
                 command=[sys.executable,Path(__file__).with_name('run_baseline.py'),'--node',mesh['node'],'--ele',mesh['ele'],
                          '--variant',variant,'--out',membership,'--reference',reference,'--cache',folder/'oracle']
                 bounded(['/usr/bin/time','-f','%M','-o',folder/f'quality_{repetition}.rss_kib',*command],folder/f'algorithm_{repetition}.log')
@@ -79,7 +79,9 @@ def run_job(job):
     except Exception as e:
         row.update(status='failed',cause=f'{type(e).__name__}: {e}')
     row['wall_seconds']=time.monotonic()-started
-    checkpoint.write_text(json.dumps(row,indent=2)+'\n')
+    pending = checkpoint.with_suffix('.tmp')
+    pending.write_text(json.dumps(row,indent=2)+'\n')
+    pending.replace(checkpoint)
     return row
 
 

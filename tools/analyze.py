@@ -47,10 +47,10 @@ def holm(pvalues):
     return result
 
 
-def analyze(root,out):
+def analyze(root,out,geometry_rows=None,timing_rows=None,flat=None,legacy=False):
     root=Path(root);out=Path(out);out.mkdir(parents=True,exist_ok=True)
     rows=[]
-    for path in sorted((root/'runs').glob('*/*/result.json')):
+    for path in sorted((root/'runs').glob('*/*/result.json')) if geometry_rows is None else ():
         row=json.loads(path.read_text())
         audit_file=path.parent/'kernel-audit.json'
         if row.get('quality') and not audit_file.exists():raise RuntimeError(f'Missing kernel audit: {path.parent}')
@@ -61,6 +61,10 @@ def analyze(root,out):
                 row['primary_status']=row['status']
                 row['status']='complete' if not row['quality']['kernel_states']['error'] else 'complete_with_metric_errors'
             row['kernel_audit_downgraded']=len(audit['downgraded_cells'])
+        rows.append(row)
+    if geometry_rows is not None:
+        rows = geometry_rows
+    for row in rows:
         if row.get('status')=='failed':
             cause=row.get('cause','')
             diagnostic=''
@@ -76,7 +80,6 @@ def analyze(root,out):
               'disconnected_partition' if 'disconnected' in lowered else
               'incomplete_partition' if 'uncovered' in lowered or 'incomplete partition' in lowered else
               'duplicate_partition' if 'duplicates' in lowered or 'exclusivity' in lowered else 'other')
-        rows.append(row)
     index={(r['mesh']['name'],r['variant']):r for r in rows}
     complete=[r for r in rows if r['status'] in ('complete','complete_with_metric_errors')]
     # The evaluator's rho is conditional on cells with all components defined.
@@ -115,6 +118,7 @@ def analyze(root,out):
             writer=csv.DictWriter(f,fieldnames=['mesh','family','variant','metric','cells_total','min','p5','median','p95','max','valid_count'])
             writer.writeheader();writer.writerows(distributions)
     baselines=('face-area','face-incircle','face-area-repair','face-incircle-repair','edge','pairs')
+    if legacy:baselines+=('cavity-ascending-legacy',)
     comparisons=[]
     for baseline in baselines:
         baseline_rows=[]
@@ -152,10 +156,12 @@ def analyze(root,out):
         comparisons.extend(baseline_rows)
     seed_results=[]
     for family in ('random','poisson','grid','quality'):
-        for variant in ('cavity-descending','cavity-index','cavity-random'):
+        orders=('cavity-descending','cavity-index','cavity-random')
+        for variant in orders+tuple(v+'-legacy' for v in orders) if legacy else orders:
+            ascending='cavity-ascending-legacy' if variant.endswith('-legacy') else 'cavity-ascending'
             lower=[];upper=[];reduction=[]
             for row in complete:
-                if row['variant']!='cavity-ascending' or row['mesh']['family']!=family:continue
+                if row['variant']!=ascending or row['mesh']['family']!=family:continue
                 other=index.get((row['mesh']['name'],variant))
                 if not other or 'quality' not in other:continue
                 a,b=row['quality'],other['quality']
@@ -165,7 +171,7 @@ def analyze(root,out):
             seed_results.append({'family':family,'variant':variant,'kernel_difference_lower':interval(lower),
                                  'kernel_difference_upper':interval(upper),'reduction_difference':interval(reduction)})
     timing_file=root/'timing-results.json'
-    timing_rows=json.loads(timing_file.read_text()) if timing_file.exists() else []
+    if timing_rows is None:timing_rows=json.loads(timing_file.read_text()) if timing_file.exists() else []
     groups=defaultdict(list)
     for row in timing_rows:
         if row['status']=='complete':groups[(row['family'],row['n'],row['variant'])].append(row)
@@ -193,13 +199,13 @@ def analyze(root,out):
         time_ratios.append({'family':family,'n':n,'baseline':variant,'ratio_cavity_to_face':float(np.median(a)/np.median(b)),
                             'ci95_low':float(np.quantile(samples,.025)),'ci95_high':float(np.quantile(samples,.975))})
     statistics_timing=[]
-    for path in (root/'timing').glob('*/*_statistics.statistics-timing.json'):
+    for path in (root/('e5' if legacy else 'timing')).glob('*/*_statistics.statistics-timing.json'):
         record=json.loads(path.read_text());record['input']=path.parent.name
         record['variant']=path.name.removesuffix('_statistics.statistics-timing.json')
         statistics_timing.append(record)
     failures=[row for row in summary if row['status']=='failed']
     flat_file=root/'flat-results.json'
-    flat=json.loads(flat_file.read_text()) if flat_file.exists() else []
+    if flat is None:flat=json.loads(flat_file.read_text()) if flat_file.exists() else []
     report={'bootstrap_resamples':BOOTSTRAPS,'bootstrap_seed':SEED,'mesh_unit_of_analysis':True,'real_bootstrap':'within observed strata','synthetic_sensitivity':'resample seed clusters across sizes',
             'kernel_audit':json.loads((root/'kernel-audit.json').read_text()) if (root/'kernel-audit.json').exists() else None,
             'planned_jobs_completed_or_failed':len(rows),'status_counts':dict(Counter(row['status'] for row in rows)),'primary_status_counts':dict(Counter(row.get('primary_status',row['status']) for row in rows)),
@@ -209,6 +215,7 @@ def analyze(root,out):
             'statistics_timing':statistics_timing,'flat_representation':flat,'extensions':{'E3':'excluded: optional Voronoi extension outside core campaign',
               'E7':'excluded per plan 7.1: no validated VEM solver at E2 closure; conclusions limited to geometry',
               'E8':'excluded per condition C4-11: no validated parallel implementation; no speedup asserted'}}
+    if legacy:report.pop('extensions')
     (out/'analysis.json').write_text(json.dumps(report,indent=2)+'\n')
     (out/'failures.json').write_text(json.dumps(failures,indent=2)+'\n')
     try:
@@ -219,6 +226,9 @@ def analyze(root,out):
         variants=('cavity-ascending','face-area','face-incircle','edge','pairs')
         plt.rcParams.update({'font.size':11,'axes.labelsize':12,'xtick.labelsize':11,'ytick.labelsize':11})
         labels={'cavity-ascending':'Cavidades','face-area':'Face área','face-incircle':'Face radio','edge':'Edge','pairs':'Pares'}
+        if legacy:
+            variants=('cavity-ascending','cavity-ascending-legacy',*variants[1:])
+            labels['cavity-ascending-legacy']='Cavidades legacy'
         colors={variant:f'C{i}' for i,variant in enumerate(variants)}
         fig,axes=plt.subplots(2,1,figsize=(7,8),layout='constrained')
         for variant in variants:
@@ -227,7 +237,7 @@ def analyze(root,out):
         axes[0].set(xlabel='Reducción de celdas',ylabel='Kernel confirmado (cota inferior)');axes[0].legend(fontsize=10);axes[0].set(xlim=(0,1),ylim=(0,1.03))
         axes[0].xaxis.set_major_formatter(PercentFormatter(1));axes[0].yaxis.set_major_formatter(PercentFormatter(1))
         for family,marker in [('random','o'),('quality','s')]:
-            for variant in variants[:3]:
+            for variant in variants[:4 if legacy else 3]:
                 values=[row for row in timing_summary if row['family']==family and row['variant']==variant]
                 if values:axes[1].loglog([r['n'] for r in values],[r['algorithm_ms']['median'] for r in values],marker=marker,label=f'{family.title()}: {labels[variant]}',color=colors[variant])
         axes[1].set(xlabel='Vértices objetivo',ylabel='Tiempo de algoritmo (ms)');axes[1].legend(fontsize=10)

@@ -10,12 +10,19 @@ import sys
 import time
 
 
+def record_state(path, stage, status, **details):
+    pending = path.with_suffix('.tmp')
+    pending.write_text(json.dumps(dict(stage=stage, status=status, **details,
+                                       updated_utc=datetime.now(timezone.utc).isoformat()), indent=2)+'\n')
+    pending.replace(path)
+
+
 def supervise(a):
     root=Path(a.root).resolve();logs=Path(a.logs).resolve();logs.mkdir(parents=True,exist_ok=True)
     state=root/'supervisor.json';marker=logs/'RUNNING'
     marker.write_text('Active experiment campaign\n')
     def record(stage,status,**kwargs):
-        state.write_text(json.dumps({'stage':stage,'status':status,'updated_utc':datetime.now(timezone.utc).isoformat(),**kwargs},indent=2)+'\n')
+        record_state(state, stage, status, **kwargs)
     try:
         record('synthetic','waiting_for_running_process',pid=a.wait_pid)
         while True:

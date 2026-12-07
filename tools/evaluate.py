@@ -303,7 +303,9 @@ def evaluate(node, ele, membership, output):
                  if all(row.get(f'rho{i}_{suffix}') is not None for i in (1, 2, 3))]
         report[f'rho_{suffix}'] = float(np.sqrt(np.mean(terms))) if terms else None
         report[f'rho_{suffix}_valid_cells'] = len(terms)
-    output.with_suffix('.quality.json').write_text(json.dumps(report, indent=2) + '\n')
+    pending = output.with_suffix('.quality.tmp')
+    pending.write_text(json.dumps(report, indent=2) + '\n')
+    pending.replace(output.with_suffix('.quality.json'))
     return report
 
 

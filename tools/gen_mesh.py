@@ -95,7 +95,9 @@ def generate(family, n, seed, out, tetgen, epsilon=0):
             'vertices': first_header_count(out / files[0]),
             'tetrahedra': first_header_count(out / files[1]),
             'hashes': {name: sha(out / name) for name in files}}
-    manifest.write_text(json.dumps(info, indent=2) + '\n')
+    pending = manifest.with_suffix('.tmp')
+    pending.write_text(json.dumps(info, indent=2) + '\n')
+    pending.replace(manifest)
     return info
 
 
