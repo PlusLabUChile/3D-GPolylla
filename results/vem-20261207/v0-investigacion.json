@@ -1,0 +1,229 @@
+{
+  "c1_ascendente": {
+    "variante": "cavity-ascending",
+    "mallas": 60,
+    "mallas_validas": 8,
+    "porcentaje_mallas": 13.333333333333334,
+    "celdas": 1005868,
+    "celdas_validas": 1003122,
+    "porcentaje_celdas": 99.72700195254248,
+    "causas": {
+      "frontera_no_manifold_arista": 2668,
+      "frontera_no_manifold_vertice": 78
+    }
+  },
+  "muestras": [
+    {
+      "celdas": 1385,
+      "celdas_validas": 1383,
+      "malla_valida": false,
+      "causas": {
+        "frontera_no_manifold_arista": 2
+      },
+      "malla": "random_1000_s1",
+      "gate_estricto": false,
+      "prueba_builtin": "Incidencia de arista distinta de dos",
+      "prueba_polydim_con_gate": "Incidencia de arista distinta de dos",
+      "ejemplos": [
+        {
+          "celda": 507,
+          "arista": [
+            13,
+            980
+          ],
+          "coordenadas": [
+            [
+              0.0623495791498756,
+              0.641328169139375,
+              0.8526328384806567
+            ],
+            [
+              0.05057624041661524,
+              0.7108632822931158,
+              0.8915345125263209
+            ]
+          ],
+          "caras": [
+            [
+              980,
+              13,
+              919
+            ],
+            [
+              990,
+              13,
+              980
+            ],
+            [
+              980,
+              13,
+              389
+            ],
+            [
+              980,
+              888,
+              13
+            ]
+          ],
+          "sectores": 2,
+          "tetraedros_incidentes": 2,
+          "rango_normales": 2,
+          "volumen_nativo": 0.0006022050637206327,
+          "matriz_finita": true,
+          "defecto_gradiente_afin": 6.440926276570206e-15
+        }
+      ],
+      "prueba_polydim_sin_gate": {
+        "l2": 1.2198762400240555,
+        "h1": 0.7988954801162976,
+        "linf": 1.2341103824843465,
+        "parche_error_nodal_max": 3.523847880160247e-13
+      }
+    },
+    {
+      "celdas": 1395,
+      "celdas_validas": 1388,
+      "malla_valida": false,
+      "causas": {
+        "frontera_no_manifold_arista": 7
+      },
+      "malla": "random_1000_s2",
+      "gate_estricto": false,
+      "prueba_builtin": "Incidencia de arista distinta de dos",
+      "prueba_polydim_con_gate": "Incidencia de arista distinta de dos",
+      "ejemplos": [
+        {
+          "celda": 496,
+          "arista": [
+            77,
+            716
+          ],
+          "coordenadas": [
+            [
+              0.3584517287862067,
+              0.08802173047515671,
+              0.15073899136995528
+            ],
+            [
+              0.3556587135021161,
+              0.23273633342074873,
+              0.23382297737970148
+            ]
+          ],
+          "caras": [
+            [
+              716,
+              77,
+              231
+            ],
+            [
+              716,
+              823,
+              77
+            ],
+            [
+              77,
+              330,
+              716
+            ],
+            [
+              77,
+              716,
+              250
+            ]
+          ],
+          "sectores": 2,
+          "tetraedros_incidentes": 2,
+          "rango_normales": 2,
+          "volumen_nativo": 0.0005615586768030602,
+          "matriz_finita": true,
+          "defecto_gradiente_afin": 2.739169344520161e-15
+        }
+      ],
+      "prueba_polydim_sin_gate": {
+        "l2": 1.2116413764361278,
+        "h1": 0.933347645311973,
+        "linf": 1.1475638319002872,
+        "parche_error_nodal_max": 1.3500311979441904e-12
+      }
+    },
+    {
+      "celdas": 1005,
+      "celdas_validas": 1005,
+      "malla_valida": true,
+      "causas": {},
+      "malla": "quality_1000_s1",
+      "gate_estricto": true,
+      "prueba_builtin": "completada",
+      "prueba_polydim_con_gate": "completada",
+      "ejemplos": []
+    },
+    {
+      "celdas": 5732,
+      "celdas_validas": 5724,
+      "malla_valida": false,
+      "causas": {
+        "frontera_no_manifold_arista": 8
+      },
+      "malla": "quality_5000_s1",
+      "gate_estricto": false,
+      "prueba_builtin": "Incidencia de arista distinta de dos",
+      "prueba_polydim_con_gate": "Incidencia de arista distinta de dos",
+      "ejemplos": [
+        {
+          "celda": 518,
+          "arista": [
+            1774,
+            4025
+          ],
+          "coordenadas": [
+            [
+              0.35885002296866936,
+              0.3149962327376601,
+              0.054253202730386085
+            ],
+            [
+              0.32648671937984125,
+              0.23706809356146324,
+              0.056328661835165536
+            ]
+          ],
+          "caras": [
+            [
+              1774,
+              4453,
+              4025
+            ],
+            [
+              1774,
+              4025,
+              3930
+            ],
+            [
+              1774,
+              4025,
+              948
+            ],
+            [
+              1774,
+              4539,
+              4025
+            ]
+          ],
+          "sectores": 2,
+          "tetraedros_incidentes": 2,
+          "rango_normales": 2,
+          "volumen_nativo": 0.0002570718129738562,
+          "matriz_finita": true,
+          "defecto_gradiente_afin": 3.9968028886505635e-15
+        }
+      ],
+      "prueba_polydim_sin_gate": {
+        "l2": 0.07115896155519344,
+        "h1": 0.2413693779298128,
+        "linf": 0.1757247359043287,
+        "parche_error_nodal_max": 5.329070518200751e-15
+      }
+    }
+  ]
+}

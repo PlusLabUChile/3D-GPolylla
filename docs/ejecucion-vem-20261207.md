@@ -182,3 +182,220 @@ Quedó pendiente el commit solicitado. Git devolvió `Read-only file system`
 al intentar crear `index.lock` en
 `/mnt/c/Users/vigb9/Documents/Tesis/.git/modules/3D-GPolylla/worktrees/repo/`.
 Los cambios quedan en el worktree sin commit.
+
+## Reanudación del 7 de diciembre de 2026
+
+Se reutilizaron el entorno aislado con Python 3.14 y pypolydim 4.0.2, y
+los 20 archivos de P035 del clon fijado en
+`8274b2e4d05c47ce65316597cd9a5377a7fdef46`. Se extrajeron sólo los
+pares `.node` y `.ele` que coincidían con el nombre de la serie y un
+nivel numérico. Las rutas de destino se construyeron localmente. Se usó
+un hilo BLAS por proceso y se mantuvo el registro por malla y solver.
+
+PolyDiM aporta el espacio conforme PCC 3D de orden 1, la proyección de
+energía y la matriz dofi-dofi. El envoltorio arma el sistema global, usa
+la escala cúbica de volumen en la estabilización, aplica Dirichlet por
+eliminación y resuelve con PCG/Jacobi, igual que el solver propio. La carga
+VEM usa la media nodal. P1 usa las funciones baricéntricas tanto para la
+rigidez como para la carga. Para los pares publicados se identificaron
+los tetraedros originales por geometría e incidencias. PolyDiM los usó
+para calcular la geometría de la celda no convexa y para la cuadratura.
+El solver propio sobre las series publicadas usó la integración con signo
+descrita arriba. El piloto usó los subtetraedros originales en las tres
+implementaciones. La API se verificó con el ejemplo de Poisson PCC y con
+pruebas de parche, incluidas pirámides de base cuadrangular con un GDL
+interior. [Repositorio de PolyDiM](https://github.com/AURION-Polito/PolyDiM)
+
+### V0 · Diagnóstico de Cavidades
+
+Se mantuvo el gate estricto. De las 60 mallas de Cavidades ascendente,
+8 lo pasaron. Se habían detectado 2.668 celdas con aristas no manifold.
+En `random_1000_s1`, `random_1000_s2` y `quality_5000_s1` se volvieron
+a observar 2, 7 y 8 celdas de ese tipo, respectivamente.
+`quality_1000_s1` sirvió de control válido.
+
+Por ejemplo, en la celda 507 de `random_1000_s1`, la arista
+`(13, 980)` tiene cuatro triángulos de frontera distintos, con terceros
+vértices 919, 990, 389 y 888. Al intersectar transversalmente la arista,
+los tetraedros de la celda forman dos sectores disjuntos. La sección
+local tiene cuatro ramas de frontera en el mismo punto. Una subdivisión
+coplanar de una cara produciría dos incidencias sobre la arista
+compartida. En este caso hay un contacto de la celda consigo misma por
+una arista.
+
+El solver propio detuvo el ensamblaje en las tres mallas afectadas.
+PolyDiM, con la subdivisión original y las caras ya orientadas por los
+tetraedros, produjo matrices finitas para las tres celdas examinadas y
+resolvió las tres mallas en un ensayo instrumentado que omitió el gate.
+Los errores nodales absolutos de parche fueron 3,52e-13, 1,35e-12 y
+5,33e-15. La capacidad de ensamblar el sistema no elimina el contacto
+ni verifica las hipótesis geométricas de P035. El piloto conserva estas
+mallas fuera de la comparación y registra `gate_estricto`. Los
+identificadores, coordenadas, incidencias y resultados del ensayo se
+guardaron en [el diagnóstico V0](../results/vem-20261207/v0-investigacion.json).
+
+### V1 · Series publicadas
+
+Se encontraron 75 mallas en 15 series. Los archivos numerados con
+sufijos 1 y 2 se concatenaron por nivel cuando eran volúmenes del mismo
+conjunto. Se intentaron las 150 combinaciones. Se obtuvieron
+75/75 soluciones con el solver propio y
+74/75 con PolyDiM.
+
+Se ajustó log(error relativo) contra log(`N_v^(-1/3)`). La tabla muestra
+L², H¹ y L∞ muestreada, en ese orden. La última columna muestra los
+niveles donde se obtuvieron ambos resultados.
+
+| Serie | Solver propio L² / H¹ / L∞ | PolyDiM L² / H¹ / L∞ | Niveles comparables |
+|---|---:|---:|---:|
+| hex-anisotropic | 0,88 / 0,52 / 0,87 | 0,92 / 0,53 / 1,03 | 5/5 |
+| hex-parallel | 1,75 / 0,99 / 1,47 | 1,93 / 0,99 / 1,48 | 5/5 |
+| hex-uniform | 1,92 / 1,05 / 1,55 | 2,08 / 1,04 / 1,57 | 5/5 |
+| poly-parallel | 1,48 / 0,76 / 0,91 | 1,49 / 0,76 / 0,89 | 5/5 |
+| poly-poisson | 1,88 / 0,98 / 1,42 | 1,92 / 0,98 / 1,43 | 5/5 |
+| poly-random | 1,82 / 0,92 / 1,38 | 1,79 / 0,89 / 1,41 | 4/5 |
+| tet-anisotropic | 0,82 / 0,49 / 0,78 | 0,82 / 0,49 / 0,78 | 5/5 |
+| tet-bcl | 1,97 / 1,06 / 2,04 | 1,97 / 1,06 / 2,04 | 5/5 |
+| tet-parallel | 1,46 / 0,75 / 1,07 | 1,46 / 0,75 / 1,07 | 5/5 |
+| tet-poisson | 1,91 / 0,98 / 1,49 | 1,91 / 0,98 / 1,49 | 5/5 |
+| tet-random | 1,82 / 0,85 / 1,42 | 1,82 / 0,85 / 1,42 | 5/5 |
+| tet-uniform | 1,75 / 0,92 / 1,67 | 1,75 / 0,92 / 1,67 | 5/5 |
+| voro-bcl | 1,64 / 0,92 / 1,44 | 1,88 / 0,93 / 1,60 | 5/5 |
+| voro-poisson | 1,51 / 0,86 / 1,22 | 1,80 / 0,87 / 1,27 | 5/5 |
+| voro-random | 1,51 / 0,88 / 1,09 | 1,83 / 0,90 / 1,17 | 5/5 |
+
+Como en P035, la anisotropía degradó las tasas en `tet-anisotropic`
+(L² 0,82, H¹ 0,49) y en
+`hex-anisotropic` (L² 0,92, H¹ 0,53
+con PolyDiM). Las series regulares, como `tet-uniform`, `tet-bcl` y
+`hex-uniform`, se acercaron a los órdenes 2 y 1. El ajuste global de
+`tet-parallel` y `poly-parallel` quedó bajo esos órdenes, con una
+pendiente L² de 2,54 y
+2,53 entre sus dos niveles más
+finos. Se reproduce la mejora al final del refinamiento de P035,
+mientras que las tasas globales muestran el efecto de los niveles gruesos.
+
+El error nodal absoluto del parche quedó en 1e-12 o menos en 72 de 75
+mallas con el solver propio y en 61 de 74 con PolyDiM. Los máximos
+fueron 9,40e-09 (`poly-random2`, nivel 4) y 5,55e-10
+(`voro-poisson`, nivel 4), respectivamente.
+
+El parche unitario con un GDL interior queda cerca del redondeo de
+máquina. En las grillas publicadas, los máximos consignados arriba
+exceden ese nivel. En `voro-poisson`, nivel 4, se midió un defecto
+máximo de reproducción lineal de 2,28e-10 en la proyección local de
+PolyDiM, en la celda 14504. El problema ya aparece antes de la solución
+global en ese caso.
+
+En los 74 niveles comparables, la mediana de
+`|error_poly-error_propio| / error_propio` fue
+1,20 % (L²), 0,19 % (H¹) y 0,77 % (L∞).
+Los máximos respectivos fueron 46,38 %, 8,14 % y 28,11 %.
+Los tetraedros permitieron un control con el mismo espacio lineal. En caras
+poligonales, los dos solvers pueden diferir en la proyección y la
+estabilización local. También difirió la cuadratura de las series `poly-*`.
+
+La importación inicial de GeDiM por inferencia sustituyó caras de algunas
+mallas, incluso en ejecuciones que terminaron. En `voro-bcl`, nivel 2,
+la celda 213 tenía 24 vértices y la importación inferida le asignó 26.
+Se cambió a conectividad explícita por identificadores de vértice y se
+repitió la importación afectada. Las auditorías y los intentos originales
+quedaron en los datos de trabajo.
+
+PolyDiM quedó sin solución en `poly-random2`, nivel 4. GeDiM devolvió
+`Convex Cell 3D face not found` al asociar una cara con su subdivisión
+tetraédrica. Los reintentos con conectividad explícita, bloques menores
+y revisión de la orientación conservaron la falla. El solver propio
+completó esa malla. Los datos incluyen
+[V1 por malla](../results/vem-20261207/v1-completo-mallas.csv),
+[las tasas](../results/vem-20261207/v1-completo-tasas.csv) y
+[la comparación por nivel](../results/vem-20261207/v1-comparacion-solvers.csv).
+
+
+### V2 · Piloto Random y Quality
+
+Se usó una semilla. Se reutilizaron las dos entradas de ~1k de C1 y se
+generaron los tamaños ~4k con TetGen archivado. Los cuatro controles P1 y
+los VEM sobre tetraedros pasaron. Pares pasó en las cuatro entradas, Edge
+en tres y Cavidades sólo en Quality de 995 vértices. Ninguna variante de
+Face con reparación quedó elegible. En seis combinaciones no se consiguió
+una partición, y en dos la frontera reconstruida rechazó la partición
+resultante. En total se obtuvieron 28 soluciones y se registraron 24
+exclusiones por combinación de entrada, variante y solver.
+
+Los rangos incluyen las variantes que resolvieron cada entrada. Se midió
+un proceso de solver por vez para el piloto, con corridas V1 en paralelo.
+El RSS máximo se obtuvo de `VmHWM` por proceso. κ₂ se estimó con Lanczos
+y desplazamiento e inversión en el extremo inferior para estas matrices.
+
+| Familia y tamaño efectivo | Ensamblaje (s) | PCG (ms) | RSS (MiB) |
+|---|---:|---:|---:|
+| Quality 995 | 0,48–1,47 | 1,69–2,89 | 110,79–150,37 |
+| Quality 3867 | 2,25–5,05 | 3,66–7,37 | 150,93–194,74 |
+| Random 1000 | 0,89–1,67 | 2,25–3,28 | 119,41–151,64 |
+| Random 4000 | 3,67–6,52 | 10,93–12,62 | 180,62–226,21 |
+
+En tetraedros de Random, κ₂ subió de 1,22e5 a 2,28e6 y el error relativo H¹
+de VEM pasó de 3,88 a 7,61. En Quality, κ₂ subió de 40,1 a 195,4 mientras
+el error H¹ cayó de 0,404 a 0,246. Edge redujo κ₂ en Random de 4.000
+vértices a 1,19e6 con el solver propio y a 1,23e6 con PolyDiM. En Quality
+de 995 vértices, Cavidades tuvo menor κ₂ que en tetraedros con los dos
+solvers, junto con mayor error L². Los resultados son de una semilla.
+
+Para extrapolar se ajustó una potencia de dos puntos por familia, variante
+y solver para cada tiempo, y una recta de dos puntos para el RSS. La tabla
+muestra el rango de los tres métodos sobre tetraedros para las dos familias.
+El tiempo suma ensamblaje, PCG y cálculo de errores. Se excluyen la
+generación de malla, la aglomeración, la validación topológica y κ₂.
+
+| Vértices | Cálculo sin κ₂ (s) | RSS (GiB) |
+|---:|---:|---:|
+| 16000 | 19,5–40,9 | 0,37–0,51 |
+| 64000 | 58,8–163,6 | 1,20–1,68 |
+| 256000 | 181,8–654,4 | 4,49–6,36 |
+
+El modelo es de planificación y su incertidumbre aumenta con la escala.
+Cavidades y Face con reparación carecen de dos tamaños válidos por
+familia para extrapolar. El CSV conserva los costos extrapolados de Pares
+y Edge cuando hay dos observaciones. Conviene medir el nivel 16k antes de
+reservar capacidad para los tamaños mayores.
+
+Los datos por corrida y las estimaciones por variante están disponibles en
+[el piloto V2](../results/vem-20261207/v2-piloto.csv) y
+[la extrapolación V2](../results/vem-20261207/v2-extrapolacion.csv).
+
+### Reproducción de la reanudación
+
+El directorio padre siguió montado como solo lectura al ejecutar los
+comandos. Por eso se mantuvieron entradas extraídas, resultados brutos,
+trazas y el manifiesto ampliado en `build/vem-cont/`. El manifiesto
+original quedó en `build/manifest.json`, con su hash registrado en el
+nuevo. Los resúmenes nuevos están en `results/vem-20261207/` y usan
+terminadores LF. Los metadatos Git quedaron a cargo del orquestador.
+
+```bash
+base=/home/vgonzalez/Tesis-experiments/vem-20261207
+python_vem="$base/ext/venv-polydim/bin/python"
+export OPENBLAS_NUM_THREADS=1
+GPOLYLLA_EXE="$PWD/build/src/exe/GPolyllaExe" \
+  "$python_vem" -I -m unittest discover -s tools/tests
+ctest --test-dir build --output-on-failure
+
+c1=/home/vgonzalez/Tesis-experiments/campaign-20261103
+"$python_vem" -I tools/investigate_vem_gate.py "$c1" results/vem-20261207/v0-resumen.json
+nohup "$python_vem" -I tools/run_vem_batch.py \
+  --origen "$base/ext/sorgente-dataset/repo" \
+  --datos build/vem-cont/datos --salida build/vem-cont/v1 \
+  --trabajadores 7 >build/vem-cont/v1.log 2>&1 &
+nohup "$python_vem" -I tools/run_vem_pilot.py \
+  --c1 /home/vgonzalez/Tesis-experiments/campaign-20261103 \
+  --salida build/vem-cont/v2 --ejecutable "$PWD/build/src/exe/GPolyllaExperiment" \
+  >build/vem-cont/v2-medicion.log 2>&1 &
+"$python_vem" -I tools/summarize_vem_batch.py build/vem-cont results/vem-20261207
+"$python_vem" -I build/vem-cont/crear-manifiesto.py
+```
+
+V1 escribe checkpoints atómicos por malla y solver. El piloto escribe uno
+por preparación y por solver. Las pruebas finales del entorno se guardan en
+`pruebas.log` y `ctest.log`. Las hipótesis HV se reportan descriptivamente
+mientras D-03 siga pendiente.
