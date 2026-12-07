@@ -125,6 +125,12 @@ class CavityAlgorithm : public Algorithm
         Index,
         Random
     };
+    enum class Growth
+    {
+        Ball,
+        Legacy
+    };
+    Growth growth = Growth::Ball;
     SeedOrder seedOrder = SeedOrder::Ascending;
     unsigned randomSeed = 1;
     PolyMesh operator()(const Mesh &mesh) override;

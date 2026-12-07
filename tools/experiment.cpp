@@ -115,6 +115,11 @@ int main(int argc, char **argv)
         {
             CavityAlgorithm algorithm;
             auto order = variant.substr(7);
+            if (order.ends_with("-legacy"))
+            {
+                order.resize(order.size() - 7);
+                algorithm.growth = CavityAlgorithm::Growth::Legacy;
+            }
             if (order == "descending")
                 algorithm.seedOrder = CavityAlgorithm::SeedOrder::Descending;
             else if (order == "index")

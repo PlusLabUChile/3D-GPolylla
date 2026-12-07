@@ -1,6 +1,7 @@
 #include "QuickHull.hpp"
 #include "utils.h"
 #include <algorithm>
+#include <numeric>
 #include <random>
 #include <set>
 #include <stdexcept>
@@ -47,16 +48,85 @@ struct CavityInfo
     vector<int> owners;
 };
 
+namespace
+{
 struct DepthFirstSearch
 {
     const Mesh *mesh;
     CavityInfo *info;
 
-    DepthFirstSearch(const Mesh *mesh, CavityInfo *info) : mesh(mesh), info(info)
+    // Compressed vertex stars also supply edge fans by filtering on the
+    // other endpoint. Storage is four tet IDs per tet and V+1 offsets.
+    vector<size_t> offsets;
+    vector<int> incident;
+
+    DepthFirstSearch(const Mesh *mesh, CavityInfo *info, CavityAlgorithm::Growth growth) : mesh(mesh), info(info)
     {
+        if (growth == CavityAlgorithm::Growth::Legacy)
+            return;
+        offsets.resize(mesh->vertices.size() + 1);
+        for (const auto &tet : mesh->tetras)
+            for (int vertex : tet.vertices)
+                ++offsets[vertex];
+        std::partial_sum(offsets.begin(), offsets.end(), offsets.begin());
+        incident.resize(offsets.back());
+        for (int ti = 0; ti < mesh->tetras.size(); ++ti)
+            for (int vertex : mesh->tetras[ti].vertices)
+                incident[--offsets[vertex]] = ti;
     }
 
-    void operator()(const int currentTi, const int seed, set<int> *points, vector<int> *faces, vector<int> *tetras)
+    bool canAttach(int next, int seed, const set<int> &points) const
+    {
+        const auto &tet = mesh->tetras[next];
+        unsigned coveredVertices = 0;
+        unsigned coveredEdges[4] = {};
+        int sharedFaces = 0;
+        for (int fi : tet.faces)
+        {
+            const auto &face = mesh->faces[fi];
+            int neighbor = face.tetras[0] == next ? face.tetras[1] : face.tetras[0];
+            if (neighbor < 0 || info->owners[neighbor] != seed)
+                continue;
+
+            ++sharedFaces;
+            unsigned mask = 0;
+            for (int i = 0; i < 4; ++i)
+                if (std::find(face.vertices.begin(), face.vertices.end(), tet.vertices[i]) != face.vertices.end())
+                    mask |= 1u << i;
+            coveredVertices |= mask;
+            for (int i = 0; i < 4; ++i)
+                if (mask & (1u << i))
+                    coveredEdges[i] |= mask;
+        }
+        if (sharedFaces == 0 || sharedFaces == 4)
+            return false;
+
+        for (int i = 0; i < 4; ++i)
+        {
+            int vertex = tet.vertices[i];
+            // The cell vertex set already tells us whether its star has an owned tet.
+            if (!(coveredVertices & (1u << i)) && points.contains(vertex))
+                return false;
+
+            for (int j = i + 1; j < 4; ++j)
+            {
+                if ((coveredEdges[i] & (1u << j)) || !(coveredVertices & (1u << i)) || !(coveredVertices & (1u << j)))
+                    continue;
+                for (size_t k = offsets[vertex]; k < offsets[vertex + 1]; ++k)
+                {
+                    int ti = incident[k];
+                    if (info->owners[ti] != seed)
+                        continue;
+                    const auto &vertices = mesh->tetras[ti].vertices;
+                    if (std::find(vertices.begin(), vertices.end(), tet.vertices[j]) != vertices.end())
+                        return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    void operator()(int currentTi, int seed, set<int> *points, vector<int> *faces, vector<int> *tetras)
     {
         // An explicit DFS stack avoids stack overflow on large connected cavities.
         struct Frame
@@ -84,24 +154,13 @@ struct DepthFirstSearch
             int fi = mesh->tetras[frame.tetra].faces[frame.face++];
             const auto &face = mesh->faces[fi];
             int next = face.tetras[0] == frame.tetra ? face.tetras[1] : face.tetras[0];
-            if (next == -1)
-            {
-                faces->push_back(fi);
-                continue;
-            }
-            if (info->owners[next] != -1)
-            {
-                if (info->owners[next] != seed)
-                    faces->push_back(fi);
-                continue;
-            }
-            if (info->cavities[seed].isInside(info->cavities[next].center))
+            if (next >= 0 && info->owners[next] == -1 && info->cavities[seed].isInside(info->cavities[next].center) &&
+                (offsets.empty() || canAttach(next, seed, *points)))
                 enter(next);
-            else
-                faces->push_back(fi);
         }
     }
 };
+} // namespace
 
 void labelCavities(const Mesh &mesh, PolyMesh *result, CavityInfo *info)
 {
@@ -120,9 +179,9 @@ void labelCavities(const Mesh &mesh, PolyMesh *result, CavityInfo *info)
     info->owners = vector<int>(mesh.tetras.size(), -1);
 }
 
-void buildCavities(const Mesh &mesh, PolyMesh *result, CavityInfo *info)
+void buildCavities(const Mesh &mesh, PolyMesh *result, CavityInfo *info, CavityAlgorithm::Growth growth)
 {
-    DepthFirstSearch dfs(&mesh, info);
+    DepthFirstSearch dfs(&mesh, info, growth);
 
     // Copy vertices from the original mesh
     result->vertices = mesh.vertices;
@@ -257,16 +316,15 @@ PolyMesh CavityAlgorithm::operator()(const Mesh &mesh)
         std::mt19937 rng(randomSeed);
         std::shuffle(info.seeds.begin(), info.seeds.end(), rng);
     }
-    buildCavities(mesh, &result, &info);
+    buildCavities(mesh, &result, &info, growth);
     // fixCavities(mesh, &result, &info);
     // if (withInfo)
     // {
     //     this->info = getInfo(info, result);
     // }
     // owners = info.owners;
-    // Defensive boundary reconstruction from final owners. Acceptance depends only
-    // on (seed, neighbour), so the DFS faces should already be the exact boundary;
-    // this pass guarantees it independently of the traversal bookkeeping.
+    // A rejected candidate can enter later through another face. Reconstruct
+    // the boundary from final ownership.
     for (auto &cell : result.cells)
     {
         cell.faces.clear();
