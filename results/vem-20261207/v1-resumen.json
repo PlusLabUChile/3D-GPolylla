@@ -1,0 +1,48 @@
+{
+  "tasas": [
+    {
+      "familia": "tet-poisson1",
+      "niveles": 4,
+      "h": "vertices^(-1/3)",
+      "l2": {
+        "pendiente": 1.8704116014110734,
+        "r2": 0.9976651970944648
+      },
+      "h1": {
+        "pendiente": 0.953699676766138,
+        "r2": 0.9956716061489775
+      },
+      "linf": {
+        "pendiente": 1.3760472930687004,
+        "r2": 0.9658160212940394
+      },
+      "parche_error_nodal_max": 1.1102230246251565e-14,
+      "parche_h1_max": 2.4099020738192252e-14
+    },
+    {
+      "familia": "poly-poisson1",
+      "niveles": 4,
+      "h": "vertices^(-1/3)",
+      "l2": {
+        "pendiente": 1.829314751290778,
+        "r2": 0.9966963060707746
+      },
+      "h1": {
+        "pendiente": 0.9538538192340953,
+        "r2": 0.9950854069090378
+      },
+      "linf": {
+        "pendiente": 1.2717157210003824,
+        "r2": 0.9718639708813076
+      },
+      "parche_error_nodal_max": 7.993605777301127e-15,
+      "parche_h1_max": 2.1769477177217016e-14
+    }
+  ],
+  "indicador_nivel_0": {
+    "tet_poisson1": 0.8483677287975656,
+    "poly_poisson1": 0.8321353607054763
+  },
+  "estado_gate": "incompleto",
+  "causa": "No están disponibles todas las series publicadas"
+}

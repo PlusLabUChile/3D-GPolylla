@@ -1,0 +1,11 @@
+variante,mallas,mallas_validas,porcentaje_mallas,celdas,celdas_validas,porcentaje_celdas,causas
+cavity-ascending,60,8,13.333333333333334,1005868,1003122,99.72700195254248,"{""frontera_no_manifold_arista"": 2668, ""frontera_no_manifold_vertice"": 78}"
+cavity-descending,24,2,8.333333333333334,97272,96333,99.0346656797434,"{""frontera_no_manifold_vertice"": 64, ""frontera_no_manifold_arista"": 875}"
+cavity-index,24,2,8.333333333333334,113954,113014,99.17510574442319,"{""frontera_no_manifold_arista"": 894, ""frontera_no_manifold_vertice"": 46}"
+cavity-random,24,2,8.333333333333334,111565,110655,99.18433200376462,"{""frontera_no_manifold_arista"": 862, ""frontera_no_manifold_vertice"": 48}"
+edge,60,57,95.0,2440457,2440457,100.0,"{""celda_desconectada_c1"": 3}"
+face-area,60,5,8.333333333333334,931043,543905,58.41889150125182,"{""barrera_face_reconstruida"": 386988, ""frontera_no_manifold_vertice"": 321, ""frontera_no_manifold_arista"": 3647}"
+face-area-repair,60,6,10.0,194250,194200,99.97425997425998,"{""cobertura_incompleta_c1"": 48, ""frontera_no_manifold_arista"": 49, ""frontera_no_manifold_vertice"": 1}"
+face-incircle,60,5,8.333333333333334,1032734,662259,64.12677417418232,"{""barrera_face_reconstruida"": 369916, ""frontera_no_manifold_arista"": 4875, ""frontera_no_manifold_vertice"": 285}"
+face-incircle-repair,60,6,10.0,215409,215235,99.91922343077587,"{""frontera_no_manifold_arista"": 163, ""frontera_no_manifold_vertice"": 11, ""cobertura_incompleta_c1"": 39}"
+pairs,60,60,100.0,4086733,4086733,100.0,{}
