@@ -15,7 +15,7 @@ from scipy.sparse.linalg import cg
 if __package__ is None and sys.flags.isolated:
     sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from cond_estimate import condition_number
+from cond_estimate import condition_report
 from evaluate import rows
 from validate_published import regn_regions
 
@@ -294,18 +294,11 @@ def solve(points, cells, exact=solution, estimate=True, solver='builtin',
                                                      np.max(np.abs(vertex_values)),
                                                      np.max(np.abs(vertex_values-uh[ids]))])
     started_conditioning = perf_counter()
-    kappa = condition_number(reduced) if estimate else None
-    kappa_method = None
-    if kappa is not None:
-        if len(free) == 1:
-            kappa_method = 'exacta_1_gdl'
-        else:
-            kappa_method = 'lanczos_shift_invert' if len(free) <= 5000 else 'lanczos'
+    conditioning = condition_report(reduced, estimate)
     ended = perf_counter()
     for report, (err_l2, norm_l2, err_h1, norm_h1, linf, scale, nodal) in zip(results, accum):
         report.update(l2=np.sqrt(err_l2/norm_l2), h1=np.sqrt(err_h1/norm_h1), linf=linf/scale,
-                      error_nodal_max=nodal, ensamblaje_s=assembled-started, kappa=kappa,
-                      kappa_metodo=kappa_method,
+                      error_nodal_max=nodal, ensamblaje_s=assembled-started, **conditioning,
                       posproceso_s=started_conditioning-started_postprocess,
                       kappa_s=ended-started_conditioning if estimate else None,
                       total_s=ended-started,

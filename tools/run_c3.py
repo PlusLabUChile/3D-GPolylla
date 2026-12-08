@@ -20,11 +20,12 @@ for variable in ('OPENBLAS_NUM_THREADS', 'OMP_NUM_THREADS', 'MKL_NUM_THREADS', '
 import numpy as np
 from scipy.spatial.distance import pdist
 
+from cond_estimate import kappa_requested, solve_timeout
 from dt_critico import critical_step
 from evaluate import load_mesh
 from face_diagnosis import diagnose
 from ftetwild_inputs import generate as tetrahedralize, select_models
-from gen_mesh import generate as synthetic
+from gen_mesh import first_header_count, generate as synthetic
 from run_vem_batch import checkpoint_command
 from run_vem_pilot import save
 from validate_vem_mesh import audit
@@ -143,7 +144,7 @@ def task(spec, frozen):
                                       tetrahedra=groups), estado='resuelto', vertices=len(points))
         h = max(pdist(points[sorted({v for f in cell for v in f})]).max() for cell in cells)
         result = solve(points, cells, solver=spec['solver'], tetrahedra=groups,
-                       estimate=len(points) <= 64000, marked_cells=marked)
+                       estimate=kappa_requested(len(points)), marked_cells=marked)
         return dict(result, **gate, vertices=len(points), h=h, estado='resuelto')
     raise ValueError(kind)
 
@@ -218,7 +219,8 @@ class Campaign:
         rss = reports/f'{name}.rss'
         cmd = ['/usr/bin/time', '-f', '%M', '-o', rss, sys.executable, '-I',
                self.frozen/'tools/run_c3.py', '--task', meta]
-        checkpoint_command(cmd, report, spec, timeout=7200, memory=MEMORY)
+        timeout = solve_timeout(first_header_count(source/'input.node')) if kind == 'solve' else 7200
+        checkpoint_command(cmd, report, spec, timeout=timeout, memory=MEMORY)
         result = read(report)
         if kind in ('voro', 'vorocrust', 'ftetwild', 'synthetic', 'sorgente') and result.get('estado') != 'error':
             data = Path(spec['carpeta'])
@@ -328,7 +330,6 @@ class Campaign:
         if stage == 'v5':
             models = select_models(self.c1/'real/manifest.json')
             if self.smoke:
-                from gen_mesh import first_header_count
                 models = sorted(models, key=lambda m: first_header_count(
                     self.c1/'real/pool'/m['id']/'surface.poly'))[:2]
             for model in models:

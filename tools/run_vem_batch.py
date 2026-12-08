@@ -9,6 +9,7 @@ import os
 from pathlib import Path
 import re
 import shutil
+import signal
 import subprocess
 import sys
 from zipfile import ZipFile
@@ -110,8 +111,8 @@ def checkpoint(job):
     checkpoint_command(args, report, dict(serie=prefix.parent.name, nivel=int(prefix.name), solver=solver))
 
 
-def checkpoint_command(args, report, context, timeout=1200, memory=None):
-    if report.exists():
+def checkpoint_command(args, report, context, timeout=1200, memory=None, replace=False):
+    if report.exists() and not replace:
         return
     log = report.with_suffix('.log')
     temporary = report.with_suffix('.tmp')
@@ -119,10 +120,17 @@ def checkpoint_command(args, report, context, timeout=1200, memory=None):
     if memory is not None:
         args = ['prlimit', f'--as={memory}:{memory}', '--', *args]
     with temporary.open('w') as output, log.open('w') as errors:
-        try:
-            status = subprocess.run(args, stdout=output, stderr=errors, timeout=timeout).returncode
-        except subprocess.TimeoutExpired:
-            status = 'tiempo_agotado'
+        with subprocess.Popen(args, stdout=output, stderr=errors, start_new_session=True) as process:
+            try:
+                status = process.wait(timeout=timeout)
+            except subprocess.TimeoutExpired:
+                # C3 runs the solver as a child of /usr/bin/time.
+                try:
+                    os.killpg(process.pid, signal.SIGKILL)
+                except ProcessLookupError:
+                    pass
+                process.wait()
+                status = 'tiempo_agotado'
     if status == 0:
         try:
             json.loads(temporary.read_text())

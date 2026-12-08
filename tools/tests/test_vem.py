@@ -5,10 +5,10 @@ import unittest
 from pathlib import Path
 
 import numpy as np
-from scipy.sparse import diags
+from scipy.sparse import csr_matrix, diags
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from cond_estimate import condition_number
+from cond_estimate import condition_number, condition_report
 from export_regn_face import merge_faces, write_regn
 from validate_vem_mesh import audit
 from vem_polydim import fill_mesh
@@ -79,6 +79,17 @@ class VemTest(unittest.TestCase):
 
     def test_condition_number(self):
         self.assertAlmostEqual(condition_number(diags([2., 3., 12.])), 6.)
+
+    def test_condition_number_against_dense_spectrum(self):
+        rng = np.random.default_rng(42)
+        for spectrum in ([.2, .4, 1., 4.], np.geomspace(1e-7, 1., 32)):
+            basis, _ = np.linalg.qr(rng.normal(size=(len(spectrum), len(spectrum))))
+            matrix = (basis * spectrum) @ basis.T
+            eigenvalues = np.linalg.eigvalsh(matrix)
+            expected = eigenvalues[-1] / eigenvalues[0]
+            report = condition_report(csr_matrix(matrix))
+            self.assertEqual(report['kappa_precision'], 'exacta_a_tolerancia')
+            self.assertLess(abs(report['kappa'] / expected - 1), report['kappa_tol'])
 
     def test_manufactured_laplacian(self):
         p = np.array([[0.19, 0.23, 0.31], [0.5, 0.7, 0.9]])

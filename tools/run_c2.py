@@ -3,10 +3,12 @@
 import argparse
 from collections import defaultdict
 from concurrent.futures import ProcessPoolExecutor
+from datetime import datetime, timezone
 from functools import cache
 import fcntl
 from importlib.metadata import distribution, distributions
 import json
+import math
 import os
 from pathlib import Path
 import shutil
@@ -25,6 +27,7 @@ from scipy.stats import spearmanr
 from analyze import analyze
 from audit_kernels import audit_one
 from campaign import bounded, execute_jobs
+from cond_estimate import kappa_requested, solve_timeout
 from run_vem_batch import checkpoint_command
 from run_vem_gate import check_mesh, summarize
 from run_vem_pilot import save, solve_case
@@ -40,6 +43,7 @@ VEM = ('tetraedros', *CAVITIES, 'edge', 'pairs', 'face-area-repair', 'face-incir
 FAMILIES = ('random', 'poisson', 'grid', 'quality')
 STAGES = ('e1-e2', 'e4', 'v0', 'e5', 'e6', 'analisis-c1', 'v2', 'v4', 'v6')
 MEMORY = 13*GIB
+CONDITIONING_TOOLS = ('cond_estimate.py', 'vem_solve.py', 'run_c2.py', 'run_vem_batch.py')
 
 
 def read(path):
@@ -57,8 +61,47 @@ def python_versions():
     return sorted((d.metadata['Name'], d.version) for d in distributions())
 
 
+def refreeze_tools(manifest, frozen, stored, reason):
+    amendment = stored.get('pending_amendment')
+    if amendment is None:
+        changes = {}
+        for tool in CONDITIONING_TOOLS:
+            name = f'tools/{tool}'
+            old, new = stored['frozen'][name], digest(Path(__file__).parent.parent/name)
+            if old != new:
+                changes[name] = dict(old_sha256=old, new_sha256=new)
+        if not changes:
+            return
+        amendment = dict(updated_utc=datetime.now(timezone.utc).isoformat(),
+                         reason=reason, files=changes)
+        stored['pending_amendment'] = amendment
+        save(manifest, stored)
+    for name, change in amendment['files'].items():
+        if digest(Path(__file__).parent.parent/name) != change['new_sha256']:
+            raise ValueError(f'Fuente de la enmienda pendiente modificada: {name}')
+    for name, change in amendment['files'].items():
+        dest = frozen/name
+        pending = dest.with_suffix('.refreeze')
+        shutil.copyfile(Path(__file__).parent.parent/name, pending)
+        pending.replace(dest)
+        stored['frozen'][name] = change['new_sha256']
+    del stored['pending_amendment']
+    stored.setdefault('amendments', []).append(amendment)
+    save(manifest, stored)
+    print(f'C2 herramientas recongeladas: {json.dumps(amendment, ensure_ascii=False)}', flush=True)
+
+
+def retry_v2(row, vertices):
+    if row.get('estado') == 'error':
+        return True
+    if row.get('estado') != 'resuelto' or not kappa_requested(vertices):
+        return False
+    value = row.get('kappa')
+    return not (type(value) in (float, int) and math.isfinite(value))
+
+
 class Campaign:
-    def __init__(self, root, c1, executable, smoke, workers, memory):
+    def __init__(self, root, c1, executable, smoke, workers, memory, refreeze=None):
         self.root, self.c1 = root, c1
         self.frozen = root/'frozen'
         self.exe = self.frozen/'GPolyllaExperiment'
@@ -78,10 +121,19 @@ class Campaign:
             stored = read(manifest)
             if stored['configuration'] != json.loads(json.dumps(configuration)):
                 raise ValueError('Configuración incompatible con el manifiesto')
+            pending = stored.get('pending_amendment')
+            if pending and not refreeze:
+                raise ValueError('Enmienda pendiente. Repetir --refreeze-tools.')
             for name, checksum in stored['frozen'].items():
-                if digest(self.frozen/name) != checksum:
+                updated = pending['files'].get(name) if pending else None
+                allowed = (checksum, updated['new_sha256']) if updated else (checksum,)
+                if digest(self.frozen/name) not in allowed:
                     raise ValueError(f'Copia congelada modificada: {name}')
+            if refreeze:
+                refreeze_tools(manifest, self.frozen, stored, refreeze)
         else:
+            if refreeze:
+                raise ValueError('--refreeze-tools requiere un manifiesto existente')
             sources = {p: self.frozen/'tools'/p.name for p in Path(__file__).parent.glob('*.py')}
             sources.update({executable: self.exe, self.archived('frozen/tetgen'): self.tetgen})
             for name in ('mesh.py', 'PolyllaFace.py', 'PolyllaEdge.py'):
@@ -333,7 +385,9 @@ class Campaign:
                             report = folder/f'{variant}.{solver}.json'
                             context = dict(malla=folder.name, variante=variant, solver=solver)
                             cmd = [sys.executable, '-I', __file__, '--solve', str(folder), variant, solver]
-                            checkpoint_command(cmd, report, context, timeout=7200, memory=self.memory)
+                            retry = report.exists() and retry_v2(read(report), n)
+                            checkpoint_command(cmd, report, context, timeout=solve_timeout(n),
+                                               memory=self.memory, replace=retry)
                             rows.append(read(report))
                     save(self.root/'v2.json', rows)
 
@@ -447,15 +501,21 @@ def main():
     parser.add_argument('--exe', type=Path)
     parser.add_argument('--stage', choices=('all', *STAGES), default='all')
     parser.add_argument('--resume', action='store_true')
+    parser.add_argument('--refreeze-tools', metavar='MOTIVO',
+                        help='Recongelar las herramientas de κ₂ y registrar la enmienda')
     parser.add_argument('--status', action='store_true')
     parser.add_argument('--smoke', action='store_true', help='Tamaños mínimos y una semilla por familia')
     parser.add_argument('--workers', type=int, choices=range(1, 5), default=4)
     parser.add_argument('--solve', nargs=3, help=argparse.SUPPRESS)
     args = parser.parse_args()
+    if args.refreeze_tools is not None and (not args.refreeze_tools.strip() or not args.resume
+                                          or args.stage not in ('all', 'v2')
+                                          or args.status or args.solve):
+        parser.error('--refreeze-tools requiere un motivo y --resume con --stage v2 o all')
     if args.solve:
         name, variant, solver = args.solve
         folder = Path(name)
-        estimate = read(folder/'entrada.json')['objetivo'] <= 64000
+        estimate = kappa_requested(read(folder/'entrada.json')['objetivo'])
         vendor = Path(__file__).resolve().parents[1]/'vendor'
         if vendor.exists():
             sys.path.insert(0, str(vendor))
@@ -488,7 +548,8 @@ def main():
         frozen_driver = root/'frozen/tools/run_c2.py'
         if frozen_driver.resolve() != Path(__file__).resolve():
             executable = args.exe or Path(__file__).resolve().parents[1]/'build/src/exe/GPolyllaExperiment'
-            Campaign(root, args.c1.resolve(), executable.resolve(), args.smoke, args.workers, MEMORY)
+            Campaign(root, args.c1.resolve(), executable.resolve(), args.smoke, args.workers, MEMORY,
+                     refreeze=args.refreeze_tools)
             cmd = [sys.executable, '-I', frozen_driver, '--root', root, '--c1', args.c1.resolve(),
                    '--resume', '--stage', args.stage, '--workers', str(args.workers)]
             if args.smoke:
@@ -499,6 +560,8 @@ def main():
             os.environ['C2_CAMPAIGN_LOCK_FD'] = str(lock.fileno())
             os.execv(sys.executable, list(map(str, cmd)))
         else:
+            if args.refreeze_tools:
+                parser.error('Ejecutar --refreeze-tools desde el repositorio')
             run_frozen(root, args)
 
 

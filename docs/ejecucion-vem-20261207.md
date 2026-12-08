@@ -664,3 +664,85 @@ Quedan pendientes las corridas de escala completa, la cobertura a
 inferencia C2+C3. C3 usa la estabilización dofi-dofi de los solvers ya
 integrados. El barrido secundario D-recipe y fusión de caras no forma
 parte del driver. La comparación de Edge usa la variante archivada.
+
+## 2026-12-08 · Reanudación de C2 y cálculo de κ₂
+
+El orquestador interrumpió V2 después de completar E1–E2, E4, V0,
+E5, E6 y el análisis de C1. Desde 5.001 GDL libres, el estimador
+anterior buscaba el menor autovalor con ARPACK en modo directo (`SA`).
+Los autovalores pequeños de las matrices mal condicionadas convergían
+lentamente. Si ARPACK fallaba, perdía la causa y devolvía `null`.
+Hubo 21 soluciones a 16k con κ₂ nulo, y P1 en Random 64k agotó
+el límite de dos horas. Edge propio en Random 16k había dedicado
+574 s a κ₂ y quedó sin valor.
+
+C2 y C3 calculan el extremo superior con `eigsh(which='LA')` y el
+inferior con *shift-invert* en cero. La factorización dispersa de
+SuperLU se reutiliza en las aplicaciones del operador inverso.
+Los JSON guardan método, tolerancia espectral (`1e-6`), estado y
+precisión (`exacta_a_tolerancia` para los extremos convergidos).
+El reporte de fallo conserva el diagnóstico. `kappa_s` mide el
+cálculo espectral por separado de ensamblaje, solución y posproceso.
+Los límites de pared por proceso de solución son 5, 10 y 30 min
+para los tramos hasta 16k, hasta 64k y sobre 64k, respectivamente.
+C2 aplica los tramos al tamaño objetivo y C3 al número de vértices
+de la entrada. El plan de medición de κ₂ se mantiene hasta 64k.
+Al agotar el tiempo se termina el grupo completo del proceso, incluido
+el solver que C3 lanza bajo `/usr/bin/time`.
+
+| Nivel | Caso | `kappa_s` con el estimador nuevo |
+|---:|---|---:|
+| 16k | Grid P1 | 0,65 s |
+| 16k | Random s1, P1 / Pairs PolyDiM / Edge propio / Cavidades propio | 1,25 / 1,33 / 1,63 / 2,03 s |
+| 64k | Random s1, P1 / Edge propio | 24,81 / 29,41 s |
+| 256k | Random s1, P1, piloto aislado | 508,36 s |
+
+El piloto de 256k ensambló la matriz P1 en forma vectorizada y midió
+los extremos sobre 255.992 GDL libres. Dio κ₂ ≈ 5,164 × 10⁹
+y un RSS máximo de 8,72 GiB para el proceso. Extrapolar su tiempo a
+78 soluciones añadiría unas 11 h solo para ese nivel en C2.
+En 256k, ambas campañas registran κ₂ como omitido, con `kappa_s: null`,
+acorde al alcance del plan.
+
+La prueba unitaria contrasta con `numpy.linalg.eigvalsh` en matrices
+SPD densas de espectro conocido y exige diferencia relativa menor a
+`1e-6`. En 16k, tres ejecuciones completas con referencia archivada
+difieren en `5,31e-14` (Grid P1), `2,43e-9` (Random Cavidades propio)
+y `1,06e-8` (Random Pairs PolyDiM). En otros tres controles P1 con
+ensamblaje vectorizado la diferencia máxima fue `2,28e-7`. Edge
+propio en Random 16k recuperó κ₂ = 21.408.287. Pasaron CTest (14/14)
+y el entorno aislado de Python (31/31 con `GPOLYLLA_EXE`).
+
+El ensayo de reanudación en una copia de `c2-smoke-verificado`
+recalculó una solución con κ₂ nulo y un timeout inyectado. Se
+verificaron los hashes de los seis marcadores previos, el checkpoint
+numérico reutilizado y los archivos de la enmienda. Una tarea aislada
+de C3 a 1k confirmó el cálculo y sus metadatos. El directorio
+original de C2 se consultó en modo de solo lectura. Desde la raíz
+del repositorio, el comando para continuar desde la primera etapa
+pendiente (V2) y completar V4 y V6 es
+
+```bash
+base=/home/vgonzalez/Tesis-experiments/vem-20261207
+"$base/ext/venv-polydim/bin/python" -I tools/run_c2.py \
+  --root "$base/c2" --resume --stage all \
+  --refreeze-tools "V2: cálculo de κ₂ con shift-invert y reintento de checkpoints"
+```
+
+La recongelación registra motivo, fecha y hashes anterior y nuevo
+en `manifest.json` (`amendments`). V2 reutiliza 213 soluciones con
+κ₂ numérico ya archivadas y las exclusiones de cobertura. Quedan
+21 recálculos en 16k y 240 combinaciones previstas en 64k/256k,
+incluido el timeout de P1 en 64k.
+
+Presupuesto provisional de pared, en ejecución secuencial y suponiendo
+una elegibilidad similar al 65 % observado a 16k. Para C2 restan
+**17–40 h**, incluidos preparación, V2 y V4. El cálculo usa unos
+78 casos elegibles por nivel grande, 80–180 s por caso a 64k y
+300–650 s a 256k, más el gate, la preparación y el costo geométrico
+de V4. El tiempo de V4 se extrapola de la mediana de 127 s por
+evaluación a 50k en E1–E2. Para C3 se estiman **65–140 h**, con
+aproximadamente 6 h de κ₂ en el escenario central de 80 soluciones
+por repetición a 64k y 11 repeticiones. El rango incluye sensibilidad
+a la calibración del mallado real, la elegibilidad y la dispersión
+de costos geométricos.
