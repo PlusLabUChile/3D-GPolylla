@@ -22,10 +22,11 @@ from scipy.spatial.distance import pdist
 
 from cond_estimate import kappa_requested, solve_timeout
 from dt_critico import critical_step
-from evaluate import load_mesh
+from evaluate import evaluate, load_mesh
 from face_diagnosis import diagnose
 from ftetwild_inputs import generate as tetrahedralize, select_models
 from gen_mesh import first_header_count, generate as synthetic
+from polylla_alvarez import ALVAREZ, ALG4, COMMIT, SOURCES, ORACLES, copy_sources
 from run_vem_batch import checkpoint_command
 from run_vem_pilot import save
 from validate_vem_mesh import audit
@@ -38,10 +39,14 @@ from v3_inputs import minimum_dihedral
 TOOLS = Path(__file__).resolve().parent
 BASE = Path('/home/vgonzalez/Tesis-experiments')
 DEFAULT = BASE/'vem-20261207'
-STAGES = ('face-diagnosis', 'v2-voro', 'v3', 'v5', 'v6-total', 'v7')
+STAGES = ('face-diagnosis', 'polylla-geometry', 'v2-polylla', 'v2-voro', 'v3', 'v5', 'v6-total', 'v7')
 MEMORY = 13*1024**3
 VARIANTS = ('tetraedros', 'cavity-ascending', 'edge', 'pairs', 'face-area-repair', 'face-incircle-repair')
-PINS = dict(sorgente='8274b2e4d05c47ce65316597cd9a5377a7fdef46',
+ADDED = (*ALVAREZ, *ALG4)
+GEOMETRY_VARIANTS = ('tetraedros', 'cavity-ascending', *ORACLES)
+V5_VARIANTS = (*VARIANTS, *ADDED)
+PINS = dict(alvarez=COMMIT, sergio='1c6e48879aa70166b4a3475b9e211946a271eec7',
+            sorgente='8274b2e4d05c47ce65316597cd9a5377a7fdef46',
             voro='b0dac575a47af0f90b5b100e6dc199a493c7cb83',
             vorocrust='b5e0859d510e3c7134f9ec045bdbb846d15ca3db',
             ftetwild='8118f810478e0e65a7bf2d8cecdc5e203a876e97')
@@ -103,23 +108,49 @@ def task(spec, frozen):
         for extension in ('node', 'ele'):
             shutil.copyfile(folder/'tetgen'/f'input.1.{extension}', src.with_suffix('.'+extension))
         return dict(mallado_s=perf_counter()-started, tetgen=generated)
+    if kind == 'archived':
+        for extension in ('node', 'ele'):
+            source = Path(spec['origen']+'.'+extension)
+            if digest(source) != spec['sha256_origen'][extension]:
+                raise ValueError(f'Entrada C1 modificada: {source}')
+            shutil.copyfile(source, src.with_suffix('.'+extension))
+        return {}
+    if kind == 'geometry':
+        variant = spec['variante']
+        prefix = folder/variant
+        node, ele = (src.with_suffix('.'+e) for e in ('node', 'ele'))
+        membership = prefix.with_suffix('.membership')
+        started = perf_counter()
+        geometry = evaluate(node, ele, membership, prefix)
+        return dict(geometria=geometry, geometria_s=perf_counter()-started)
     if kind == 'partition':
         node, ele = (src.with_suffix('.'+e) for e in ('node', 'ele'))
         variant = spec['variante']
         prefix = folder/variant
         membership = prefix.with_suffix('.membership')
+        log = prefix.with_suffix('.agl.log')
         if variant == 'tetraedros':
-            from gen_mesh import first_header_count
             np.savetxt(membership, np.arange(first_header_count(ele)), fmt='%d')
-            return dict(aglomeracion_s=0.)
-        if variant == 'edge':
-            command = [sys.executable, TOOLS/'run_baseline.py', '--node', node, '--ele', ele,
-                       '--variant', variant, '--out', membership, '--reference', frozen/'oracle',
-                       '--cache', folder/'oracle']
+            timing = dict(aglomeracion_s=0.)
+        elif variant in ORACLES:
+            reference = frozen/('alvarez' if variant in ALVAREZ else 'oracle')
+            command = [sys.executable, '-I', TOOLS/'polylla_alvarez.py', '--node', node, '--ele', ele,
+                       '--variant', variant, '--out', membership, '--reference', reference,
+                       '--cache', folder/'oracle'/variant]
         else:
             command = [frozen/'experiment', node, ele, variant, prefix]
-        timing = timed(command, prefix.with_suffix('.agl.log'))
-        return dict(aglomeracion_s=timing['segundos'], aglomeracion_rss_kib=timing['rss_kib'])
+        if variant != 'tetraedros':
+            measurement = timed(command, log)
+            timing = dict(aglomeracion_s=measurement['segundos'], aglomeracion_rss_kib=measurement['rss_kib'])
+        if variant in ORACLES:
+            gate = json.loads(log.read_text().splitlines()[-1])
+            return dict(timing, v0=gate, estado=gate['estado'])
+        if spec.get('gate_nativo'):
+            points, tets, _ = load_mesh(node, ele)
+            _, gate = audit(points, tets, np.loadtxt(membership, dtype=int, ndmin=1))
+            gate.update(tetraedros=len(tets), sin_cobertura=0, duplicados=0, indices_invalidos=0)
+            return dict(timing, v0=gate, estado='particionado' if gate['malla_valida'] else 'excluido_v0')
+        return timing
     if kind in ('solve', 'wave'):
         variant = spec['variante']
         groups = marked = None
@@ -176,6 +207,8 @@ class Campaign:
             archive_oracle = c1/'runs/random_1000_s1/edge/oracle'
         for name in ('mesh.py', 'PolyllaFace.py', 'PolyllaEdge.py'):
             sources[f'oracle/{name}'] = archive_oracle/name
+        copy_sources(ext/'polylla-alvarez', self.frozen/'alvarez')
+        sources.update({f'alvarez/{name}': self.frozen/'alvarez'/name for name in SOURCES})
         from importlib.metadata import distribution, distributions
         package = distribution('pypolydim')
         for item in package.files:
@@ -188,7 +221,8 @@ class Campaign:
                 continue
             dst = self.frozen/name
             dst.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(src, dst)
+            if src != dst:
+                shutil.copy2(src, dst)
             hashes[name] = digest(dst)
         save(self.manifest, dict(c1=str(c1), smoke=smoke, frozen=hashes, commits=PINS,
                                  missing=missing, python=sys.version, system=list(os.uname()),
@@ -207,10 +241,10 @@ class Campaign:
         spec = dict(tipo=kind, carpeta=str(folder or self.root/'data'/stage/name),
                     c1=str(self.c1), smoke=self.smoke, **extra)
         meta = reports/f'{name}.input.json'
-        if kind in ('solve', 'wave', 'partition'):
+        if kind in ('solve', 'wave', 'partition', 'geometry'):
             source = Path(spec['carpeta'])
             artifacts = [source/'input.node', source/'input.ele']
-            if kind != 'partition' and spec['variante'] in VARIANTS:
+            if kind == 'geometry' or (kind != 'partition' and spec['variante'] in (*V5_VARIANTS, *ORACLES)):
                 artifacts.append(source/f"{spec['variante']}.membership")
             spec['entradas'] = {path.name: digest(path) for path in artifacts}
         if meta.exists() and read(meta) != spec:
@@ -222,7 +256,7 @@ class Campaign:
         timeout = solve_timeout(first_header_count(source/'input.node')) if kind == 'solve' else 7200
         checkpoint_command(cmd, report, spec, timeout=timeout, memory=MEMORY)
         result = read(report)
-        if kind in ('voro', 'vorocrust', 'ftetwild', 'synthetic', 'sorgente') and result.get('estado') != 'error':
+        if kind in ('voro', 'vorocrust', 'ftetwild', 'synthetic', 'sorgente', 'archived') and result.get('estado') != 'error':
             data = Path(spec['carpeta'])
             result['sha256'] = {f'input.{e}': digest(data/f'input.{e}') for e in ('node', 'ele')}
             result['mallado_rss_kib'] = int(rss.read_text().strip())
@@ -258,7 +292,7 @@ class Campaign:
                            if k in ('mallado_s', 'mallado_rss_kib', 'desviacion_gdl')}
                 if 'sha256' in mesh_run:
                     timings['sha256_malla'] = mesh_run['sha256']
-                if variant in VARIANTS:
+                if variant in V5_VARIANTS:
                     if stage == 'v7' and context['familia'] == 'thingi':
                         part = read(self.root/'tasks/v5'/f'{name}-{variant}.json')
                     else:
@@ -266,7 +300,11 @@ class Campaign:
                     if part.get('estado') == 'error':
                         yield dict(variant_context, etapa='aglomeracion', estado='error', causa=part['causa'])
                         continue
-                    timings.update(part)
+                    timings.update({k: v for k, v in part.items() if k.endswith(('_s', '_kib'))})
+                    if part.get('v0') and not part['v0']['malla_valida']:
+                        gate = part['v0']
+                        yield {**gate, **variant_context, **timings, 'etapa': 'v0'}
+                        continue
                 else:
                     timings['aglomeracion_s'] = 0.
                 solvers = ('p1', 'builtin', 'polydim') if variant == 'tetraedros' else ('builtin', 'polydim')
@@ -279,7 +317,73 @@ class Campaign:
                                           slivers=stage == 'v3' and context['familia'] == 'random')
                     yield {**result, **variant_context, **timings, 'solver': solver}
 
+    def polylla_geometry(self):
+        stage = 'polylla-geometry'
+        sources = []
+        for folder in sorted((self.c1/'meshes').iterdir()):
+            fields = folder.name.split('_')
+            if len(fields) != 3 or not (folder/'input.1.ele').exists():
+                continue
+            family, n, seed = fields
+            if family not in ('random', 'poisson', 'grid', 'quality') or n not in (
+                    '500', '1000', '5000', '10000', '50000'):
+                continue
+            if self.smoke and (family != 'random' or n in ('10000', '50000') or seed != 's1'):
+                continue
+            sources.append((folder.name, folder/'input.1',
+                            dict(familia=family, objetivo=int(n), semilla=int(seed[1:]))))
+        models = select_models(self.c1/'real/manifest.json')
+        if self.smoke:
+            models = sorted(models, key=lambda m: first_header_count(
+                self.c1/'real/pool'/m['id']/'surface.1.ele'))[:1]
+        sources.extend((f'c1-thingi-{m["id"]}', self.c1/'real/pool'/m['id']/'surface.1',
+                        dict(familia='thingi', dominio=m['id'])) for m in models)
+        for name, source, context in sources:
+            folder = self.root/'data'/stage/name
+            context = dict(context, malla=name, carpeta=str(folder))
+            prep = self.execute(stage, name, 'archived', folder, origen=str(source), sha256_origen={
+                ext: digest(Path(f'{source}.{ext}')) for ext in ('node', 'ele')})
+            if prep.get('estado') == 'error':
+                yield dict(context, **{k: prep[k] for k in ('estado', 'causa')})
+                continue
+            for variant in GEOMETRY_VARIANTS:
+                label = f'{name}-{variant}'
+                part = self.execute(stage, label, 'partition', folder, variante=variant, gate_nativo=True)
+                row = {**part, **context, 'variante': variant, 'sha256_malla': prep['sha256']}
+                if part.get('estado') not in ('error', 'error_oraculo', 'excluido_cobertura'):
+                    geometry = self.execute(stage, label+'-quality', 'geometry', folder,
+                                            variante=variant)
+                    if geometry.get('estado') == 'error':
+                        row['error_geometria'] = geometry['causa']
+                    else:
+                        row.update(geometry)
+                yield row
+
+    def v2_polylla(self):
+        for row in dependency(self.root, 'polylla-geometry'):
+            if row['familia'] == 'thingi' or (self.smoke and row['objetivo'] != 500):
+                continue
+            context = {k: row[k] for k in ('malla', 'familia', 'objetivo', 'semilla')}
+            geom = row.get('geometria', {})
+            for key in ('rho_triangles', 'rho_merged', 'kernel_fraction_lower', 'reduction'):
+                if key in geom:
+                    context[key] = geom[key]
+            variant = row.get('variante')
+            if not row.get('v0', {}).get('malla_valida'):
+                yield dict(context, variante=variant, estado='excluido_v0', v0=row.get('v0'),
+                           causa=row.get('causa') or row.get('error_geometria'))
+                continue
+            solvers = ('p1', 'builtin', 'polydim') if variant == 'tetraedros' else ('builtin', 'polydim')
+            for solver in solvers:
+                result = self.execute('v2-polylla', f'{row["malla"]}-{variant}-{solver}', 'solve',
+                                      Path(row['carpeta']), variante=variant, solver=solver)
+                yield {**result, **context, 'variante': variant, 'solver': solver}
+
     def run(self, stage):
+        if stage == 'polylla-geometry':
+            return list(self.polylla_geometry())
+        if stage == 'v2-polylla':
+            return list(self.v2_polylla())
         if stage == 'face-diagnosis':
             return self.execute(stage, 'paridad', 'face')
         if stage == 'v6-total':
@@ -341,7 +445,7 @@ class Campaign:
                                    dominio=model['id'], longitud=length)
                     prep = self.execute(stage, name, 'ftetwild', folder, surface=str(surface), longitud=length,
                                         sha256_superficie=digest(surface))
-                    rows.extend(self.series(stage, name, prep, folder, context))
+                    rows.extend(self.series(stage, name, prep, folder, context, V5_VARIANTS))
                     target = prep.get('vertices', model['vertices'])
                     name += '-crust'
                     folder = self.root/'data'/stage/name
@@ -385,8 +489,9 @@ def main():
         print(json.dumps(task(read(args.task), frozen), allow_nan=False))
         return
     root = args.root.resolve()
-    if not root.is_relative_to(DEFAULT/'c3'):
-        parser.error('--root debe estar bajo c3/')
+    if not (root.is_relative_to(DEFAULT/'c3') or
+            (args.smoke and root != Path('/tmp') and root.is_relative_to('/tmp'))):
+        parser.error('--root debe estar bajo c3/ o, con --smoke, bajo /tmp/')
     if args.smoke and root == DEFAULT/'c3':
         root /= 'smoke'
     if args.status:

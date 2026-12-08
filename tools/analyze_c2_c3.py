@@ -299,7 +299,7 @@ def main():
     parser.add_argument('--c2-export', type=Path)
     parser.add_argument('--output', required=True, type=Path)
     args = parser.parse_args()
-    rows = [normalize(r, stage) for stage in ('v2-voro', 'v3', 'v5')
+    rows = [normalize(r, stage) for stage in ('v2-polylla', 'v2-voro', 'v3', 'v5')
             for r in load_rows(args.c3, stage)]
     wave = [normalize(r, 'v7') for r in load_rows(args.c3, 'v7') if valid(r.get('dt_conservador'))]
     gates, geometric_quality, geometric_timing, indicator_rows = [], [], [], []

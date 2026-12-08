@@ -746,3 +746,50 @@ aproximadamente 6 h de κ₂ en el escenario central de 80 soluciones
 por repetición a 64k y 11 repeticiones. El rango incluye sensibilidad
 a la calibración del mallado real, la elegibilidad y la dispersión
 de costos geométricos.
+
+## 2026-12-08 · Comparadores de Álvarez y reconstrucción de P005
+
+Se fijó `new_version@c1158b1345584dde909834d9cd298aeb3f2c181d`
+y se registraron las cinco ramas, la búsqueda de la memoria,
+las fórmulas activas, las decisiones de adaptación y la cobertura
+por tamaño en [el antecedente de Álvarez](antecedente-alvarez.md).
+Se enmendó [el prerregistro](preregistro-c2-c3.md) antes del humo
+de los comparadores. C3 a escala de campaña queda sin iniciar.
+
+Se incorporaron `polylla-geometry`, `v2-polylla` y los comparadores
+nuevos en V5. Geometría vuelve a usar `evaluate.py` y conserva CSV
+por celda. V0 se registra aparte de las métricas. Una malla puede
+generar métricas diagnósticas tras fallar V0 si su cobertura es
+completa. Para VEM se exige V0 favorable.
+
+- CTest en `build/` aprobó 14/14. El descubrimiento de Python con
+  `-I` y `GPOLYLLA_EXE` apuntando al ejecutable de `build/` aprobó
+  35/35, incluidas cuatro pruebas nuevas sobre Alg4 y el orden del abanico.
+- Humo de geometría, 383 s. Tres Random archivadas de 500, 1.000 y
+  5.000 vértices objetivo y Thingi 95794. Se registraron 60 filas,
+  con 34 evaluaciones geométricas y 26 exclusiones por cobertura.
+  Dentro de las 34 evaluadas, 18 quedaron excluidas de VEM por V0.
+  Una comprobación adicional sobre Random 500 confirmó V0, geometría
+  y P1 con la separación final del gate y la tarea de calidad.
+- Humo de V2, 12 s. Random 500 produjo 9 soluciones con P1, builtin
+  y PolyDiM según la variante, y 11 exclusiones por V0.
+- Humo de V5, 117 s. Thingi 95794 y 99276 a `-l 0.18`. Los
+  comparadores incorporados produjeron 34 de las 60 soluciones y
+  una de las dos exclusiones V0 de la etapa. VoroCrust tuvo dos
+  fallas fuera de los comparadores añadidos, por el tope smoke
+  de 6.000 vértices y el timeout de 25 s.
+- Se probaron las cuatro familias C1 con semilla 1 en 500, 1.000 y
+  5.000, en 156 ejecuciones livianas aisladas para medir cobertura
+  y V0. Las pertenencias y los diagnósticos quedaron en la raíz temporal.
+
+Raíces temporales de verificación en esta máquina: `/tmp/c3-alvarez.jHMMQn` (geometría y V2),
+`/tmp/c3-alvarez-v5.NWhFTU` (V5) y `/tmp/alvarez-v0.kNj30v` (auditoría V0, `v0.jsonl`).
+
+El nuevo presupuesto secuencial es **75–180 h de pared**. Al
+presupuesto previo de 65–140 h se suman 5–15 h para las 80 entradas
+geométricas, 3–12 h para V2 y 2–13 h para los solvers adicionales
+de V5. Geometría se escala con los tiempos de C1, incluida su
+mediana de 127 s por evaluación a 50k. En VEM el rango depende de
+la proporción de mallas que pasa V0, del costo de PolyDiM y de los
+niveles Thingi. Es una estimación de planificación a partir de
+humo y C1.

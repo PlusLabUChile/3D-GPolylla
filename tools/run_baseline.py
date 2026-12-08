@@ -20,7 +20,7 @@ import numpy as np
 from evaluate import load_mesh, cell_boundary
 
 
-def adapter(node, ele):
+def adapter(node, ele, alvarez_order=False):
     v, t, _ = load_mesh(node, ele)
     faces = defaultdict(list)
     for ti, tetra in enumerate(t):
@@ -42,7 +42,11 @@ def adapter(node, ele):
     tetra_list = []
     edges_to_tetra = defaultdict(list)
     for ti, tetra in enumerate(t):
-        tetra_faces = sorted(face_ids[tuple(sorted(int(x) for j, x in enumerate(tetra) if j != i))] for i in range(4))
+        omissions = (3, 0, 1, 2) if alvarez_order else range(4)
+        tetra_faces = [face_ids[tuple(sorted(int(x) for j, x in enumerate(tetra) if j != i))]
+                       for i in omissions]
+        if not alvarez_order:
+            tetra_faces.sort()
         tetra_edges = [edge_ids[pair] for pair in itertools.combinations(sorted(map(int, tetra)), 2)]
         for edge in tetra_edges:
             edges_to_tetra[edge].append(ti)
@@ -95,7 +99,7 @@ def adapter(node, ele):
               n_nodes=len(v), n_faces=len(face_list), n_tetrahedrons=len(t), n_edges=len(edge_list))
 
 
-def run(node, ele, variant, output, reference, cache):
+def reference_partition(node, ele, variant, reference, cache):
     cache = Path(cache); cache.mkdir(parents=True, exist_ok=True)
     hashes = {}
     for name in ('mesh.py', 'PolyllaFace.py', 'PolyllaEdge.py'):
@@ -122,8 +126,12 @@ def run(node, ele, variant, output, reference, cache):
             return [max(range(4), key=lambda i: score[tetra.faces[i]]) for tetra in self.mesh.tetra_list]
         def count_barrierFaces(self, polyhedron):
             return super().count_barrierFaces(polyhedron) if variant.endswith('-repair') else 0
-    algorithm = PolyllaEdge(mesh) if variant == 'edge' else Face(mesh)
-    owner = np.full(mesh.n_tetrahedrons, -1, dtype=np.int64)
+    return (PolyllaEdge(mesh) if variant == 'edge' else Face(mesh)), hashes
+
+
+def run(node, ele, variant, output, reference, cache):
+    algorithm, hashes = reference_partition(node, ele, variant, reference, cache)
+    owner = np.full(algorithm.mesh.n_tetrahedrons, -1, dtype=np.int64)
     for pi, poly in enumerate(algorithm.polyhedral_mesh):
         for ti in poly.tetras:
             if ti < 0 or ti >= len(owner) or owner[ti] != -1:
