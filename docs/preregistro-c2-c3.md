@@ -54,3 +54,28 @@ cobertura y en las salidas descriptivas. Las tasas y contrastes de
 Poisson requieren GDL libres. Para inferencia se toma la primera
 malla de cada nivel y semilla preseleccionada, y las repeticiones
 adicionales se usan para el análisis de costo.
+
+## 2026-12-08 · Enmienda previa a la campaña C3
+
+Se amplían los comparadores con Polylla Face de Álvarez (área, radio
+inscrito, radio circunscrito, `tra`, `are1` y `are2`, todos con la
+reparación de `new_version@c1158b1`), Edge de Álvarez (arista más larga)
+y nuestra reconstrucción de P005 Algoritmo 4 (área y radio inscrito geométrico).
+Se conservan Cavidades, tetraedros y los oráculos de Salinas. El
+radio histórico de Salinas con distancias cuadradas se reporta por
+separado en la comparación geométrica y en V2.
+
+`polylla-geometry` usa las 60 mallas sintéticas archivadas de C1, con objetivos de 500 a 50.000, y la
+tetraedrización C1 de los modelos Thingi seleccionados para V5. Se
+reportarán por malla cobertura exacta, V0, reducción, celdas unitarias,
+tetras por celda, kernel confirmado y métricas C1. Para Face se
+registrarán las barreras emitidas y, cuando el método lo permita,
+los eventos de reparación. Se evaluará geometría si existe una
+partición completa, incluso si falla V0, anotando su exclusión.
+V2 incorpora Poisson sintético sobre estas mismas particiones y V5
+incorpora los comparadores nuevos sobre las mismas entradas fTetWild
+que Cavidades. Sólo se resuelve con V0 favorable. Un fallo de
+ejecución o cobertura cuenta en el denominador de elegibilidad.
+Los contrastes de criterios son exploratorios y pareados por entrada.
+Se mantienen las hipótesis, umbrales y comparadores principales del
+prerregistro. Las ejecuciones de humo van a una raíz temporal.
